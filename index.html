@@ -1,0 +1,1483 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Mini Sketch</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: เงียบ ชัด แบบโต๊ะเขียนแบบช่างไม้ เครื่องมือมาก่อน ตกแต่งน้อย
+   IDEA: โต๊ะร่างแบบงานไม้ กระดาษร่างสีอุ่น ดินสอกราไฟต์ แกนแดง-เขียว-น้ำเงินแบบ SketchUp
+   PICTURE: พื้นที่วาด 3 มิติเต็มจอ คือตัวงานเอง
+   COLOUR and TYPE: พื้นกระดาษอุ่น หมึกกราไฟต์ ไม้สน ฟ้าเลือก / IBM Plex Sans Thai
+   LAYOUT: แถบบน / เครื่องมือซ้าย / จอวาด / แผงข้อมูลขวา / แถบสถานะ+ช่องตัวเลขล่าง */
+:root{color-scheme:light;--bg:#ebe8e2;--chrome:#fbfaf7;--ink:#1e2022;--mute:#686b70;--line:#dbd7cf;--hov:#eeebe5;--acc:#2f7de1;--canvas:#f6f4ef;--grid:#e0dbd2;--gridM:#c6bfb2}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#151618;--chrome:#1d1f22;--ink:#eceae6;--mute:#9da1a8;--line:#33363b;--hov:#2a2d31;--canvas:#24262a;--grid:#323539;--gridM:#474b52}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#151618;--chrome:#1d1f22;--ink:#eceae6;--mute:#9da1a8;--line:#33363b;--hov:#2a2d31;--canvas:#24262a;--grid:#323539;--gridM:#474b52}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 "IBM Plex Sans Thai",system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#app{height:100vh;height:100dvh;display:grid;grid-template-rows:48px minmax(0,1fr) auto;grid-template-columns:60px minmax(0,1fr) 300px;grid-template-areas:"top top top" "tools vp side" "stat stat stat"}
+</style>
+</head>
+<body>
+<div id="app">
+
+<style>
+#top{grid-area:top;display:flex;align-items:center;gap:4px;padding:0 8px;background:var(--chrome);border-bottom:1px solid var(--line)}
+#top .brand{font-weight:600;font-size:16px;margin:0 10px 0 4px;white-space:nowrap}
+#top .brand b{color:var(--acc);font-weight:600}
+.hb{display:flex;align-items:center;gap:6px;height:36px;padding:0 10px;border:0;border-radius:8px;background:none;white-space:nowrap}
+.hb:hover{background:var(--hov)}
+.hb svg{width:19px;height:19px;flex:none}
+.sp{flex:1}
+#fname{width:180px;height:34px;border:1px solid transparent;border-radius:8px;background:none;padding:0 8px;font-size:16px}
+#fname:hover,#fname:focus{border-color:var(--line);background:var(--bg)}
+#panelBtn{display:none}
+@media (max-width:980px){.hb span{display:none}#fname{width:120px}}
+</style>
+<header id="top">
+  <div class="brand">Mini <b>Sketch</b></div>
+  <input id="fname" value="งานไม้ของฉัน" aria-label="ชื่องาน">
+  <button class="hb" id="bNew" title="งานใหม่"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h8l4 4v14H6z M14 3v4h4 M12 11v6 M9 14h6"/></svg><span>ใหม่</span></button>
+  <button class="hb" id="bOpen" title="เปิดไฟล์ (Ctrl+O)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h6l2 2h10v10H3z"/></svg><span>เปิด</span></button>
+  <button class="hb" id="bSave" title="บันทึกไฟล์ (Ctrl+S)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4v11 M7 10l5 5 5-5 M4 19h16"/></svg><span>บันทึก</span></button>
+  <button class="hb" id="bPrint" title="พิมพ์ / PDF (Ctrl+P)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 8V3h10v5 M5 8h14a2 2 0 0 1 2 2v6h-4 M7 16H3v-6a2 2 0 0 1 2-2 M7 13h10v8H7z"/></svg><span>พิมพ์</span></button>
+  <div class="sp"></div>
+  <button class="hb" id="bUndo" title="ย้อนกลับ (Ctrl+Z)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 7L4 12l5 5 M4 12h11a5 5 0 0 1 0 10h-2"/></svg></button>
+  <button class="hb" id="bRedo" title="ทำซ้ำ (Ctrl+Y)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M15 7l5 5-5 5 M20 12H9a5 5 0 0 0 0 10h2"/></svg></button>
+  <button class="hb" id="bHelp" title="คีย์ลัดทั้งหมด"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7 M12 17h.01"/></svg></button>
+  <button class="hb" id="panelBtn" title="ข้อมูลและรายการตัดไม้"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16v14H4z M14 5v14"/></svg></button>
+</header>
+
+<style>
+#tools{grid-area:tools;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 0;background:var(--chrome);border-right:1px solid var(--line);overflow-y:auto}
+.tb{position:relative;width:46px;height:46px;flex:none;display:grid;place-items:center;border:0;border-radius:10px;background:none}
+.tb:hover{background:var(--hov)}
+.tb.on{background:var(--acc);color:#fff}
+.tb svg{width:23px;height:23px}
+.tb i{position:absolute;right:4px;bottom:2px;font:600 10px/1 system-ui,sans-serif;font-style:normal;opacity:.6}
+.tsep{width:30px;height:1px;background:var(--line);margin:4px 0;flex:none}
+</style>
+<nav id="tools" aria-label="เครื่องมือ"></nav>
+
+<style>
+#vp{grid-area:vp;position:relative;overflow:hidden;touch-action:none;background:var(--canvas)}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+#vp.c-orbit,#vp.c-pan{cursor:grab}#vp.c-draw{cursor:crosshair}
+#labels{position:absolute;inset:0;pointer-events:none}
+.dl{position:absolute;transform:translate(-50%,-50%);padding:1px 6px;border-radius:4px;background:var(--chrome);color:#2b4f8a;font-size:12px;font-weight:600;white-space:nowrap;border:1px solid #9fb4d6}
+#mk{position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;pointer-events:none;display:none;border:2px solid #222;border-radius:50%;background:transparent}
+#mk[data-k=end]{border-color:#1f9d3a;background:#1f9d3a33}
+#mk[data-k=mid]{border-color:#06a6c4;background:#06a6c433}
+#mk[data-k=center]{border-color:#8a44d6;border-radius:3px;background:#8a44d633}
+#mk[data-k=gpoint]{border-color:#c46a06;background:#c46a0633}
+#mk[data-k=edge]{border-color:#d43a2b;border-radius:2px;width:10px;height:10px;margin:-5px 0 0 -5px}
+#mk[data-k=face]{border-color:#2f7de1;border-radius:2px;transform:rotate(45deg);width:10px;height:10px;margin:-5px 0 0 -5px}
+#mk[data-k=axis]{width:8px;height:8px;margin:-4px 0 0 -4px}
+#mkt,#tip{position:absolute;pointer-events:none;display:none;padding:2px 7px;border-radius:5px;font-size:12px;white-space:nowrap;background:#1e2022;color:#fff}
+#tip{background:var(--acc);font-weight:600}
+#band{position:absolute;display:none;border:1px solid var(--acc);background:#2f7de11a;pointer-events:none}
+#band.cross{border-style:dashed;background:#1f9d3a14;border-color:#1f9d3a}
+#axes{position:absolute;left:10px;bottom:10px;pointer-events:none;font:600 11px/1 system-ui,sans-serif}
+#viewBar{position:absolute;right:10px;top:10px;display:flex;gap:2px;background:var(--chrome);border:1px solid var(--line);border-radius:10px;padding:3px}
+#viewBar button{height:34px;padding:0 10px;border:0;border-radius:7px;background:none;font-size:13px;white-space:nowrap}
+#viewBar button:hover{background:var(--hov)}
+#nolib{position:absolute;inset:0;display:none;place-items:center;text-align:center;padding:24px;color:var(--mute)}
+</style>
+<main id="vp">
+  <canvas id="cv"></canvas>
+  <div id="labels"></div>
+  <div id="band"></div>
+  <div id="mk"></div><div id="mkt"></div><div id="tip"></div>
+  <div id="viewBar" aria-label="มุมมอง">
+    <button data-view="iso" title="Alt+4">3 มิติ</button><button data-view="top" title="Alt+1">บน</button><button data-view="front" title="Alt+2">หน้า</button><button data-view="side" title="Alt+3">ข้าง</button><button data-view="fit" title="Shift+Z">ดูทั้งหมด</button>
+  </div>
+  <div id="nolib">โหลดไลบรารี 3 มิติไม่สำเร็จ<br>ตรวจสอบอินเทอร์เน็ตแล้วโหลดหน้านี้ใหม่</div>
+</main>
+
+<style>
+#side{grid-area:side;background:var(--chrome);border-left:1px solid var(--line);overflow-y:auto;padding:14px 14px 24px}
+#side h2{font-size:15px;margin:4px 0 10px;font-weight:600}
+#side h2 small{font-weight:400;color:var(--mute);font-size:12px}
+.sec{padding-bottom:16px;margin-bottom:14px;border-bottom:1px solid var(--line)}
+.muted{color:var(--mute);font-size:13px}
+.frm{display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 10px;align-items:center}
+.frm label{font-size:13px;color:var(--mute);white-space:nowrap}
+.frm input{height:36px;border:1px solid var(--line);border-radius:7px;background:var(--bg);padding:0 8px;font-size:16px;width:100%;text-align:right}
+.frm input.tl{text-align:left}
+.ax0{color:#d43a2b}.ax1{color:#1f9d3a}.ax2{color:#2b6fdb}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.btn{height:36px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--chrome);font-size:13px;white-space:nowrap}
+.btn:hover{background:var(--hov)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+table.cut{width:100%;border-collapse:collapse;font-size:13px}
+.cut th{text-align:right;font-weight:500;color:var(--mute);padding:4px 3px;border-bottom:1px solid var(--line);white-space:nowrap}
+.cut td{text-align:right;padding:5px 3px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
+.cut th:first-child,.cut td:first-child{text-align:left;white-space:normal}
+.tot{margin-top:8px;font-size:13px}
+@media (max-width:760px){
+  #app{grid-template-columns:minmax(0,1fr);grid-template-rows:48px minmax(0,1fr) auto auto;grid-template-areas:"top" "vp" "tools" "stat"}
+  #tools{flex-direction:row;overflow-x:auto;overflow-y:hidden;padding:4px 6px;border-right:0;border-top:1px solid var(--line)}
+  .tsep{width:1px;height:30px;margin:0 4px}
+  #side{position:fixed;right:0;top:48px;bottom:0;width:min(330px,92vw);z-index:20;transform:translateX(105%);transition:transform .2s;box-shadow:-8px 0 24px #0003}
+  #side.open{transform:none}
+  #panelBtn{display:flex}
+  #viewBar button{padding:0 7px}
+}
+</style>
+<aside id="side">
+  <div class="sec" id="selSec"></div>
+  <div class="sec" id="cutSec"></div>
+  <div class="muted">หน่วยทั้งหมดเป็นมิลลิเมตร (mm)<br>คลิกขวา หรือกดค้างบนแท็บเล็ต ที่หน้าหรือเส้น เพื่อแบ่งครึ่ง / แบ่ง N ส่วน</div>
+</aside>
+
+<style>
+#stat{grid-area:stat;display:flex;align-items:center;gap:10px;padding:6px 10px;background:var(--chrome);border-top:1px solid var(--line);flex-wrap:wrap}
+#hint{flex:1 1 260px;font-size:13px;color:var(--mute)}
+#hint b{color:var(--ink);font-weight:600}
+#locks{display:flex;gap:4px;align-items:center;font-size:12px;color:var(--mute)}
+.lk{height:30px;min-width:30px;padding:0 8px;border:1px solid var(--line);border-radius:7px;background:none;font-size:12px;font-weight:600}
+.lk.on{color:#fff}
+.lk[data-ax="0"].on{background:#d43a2b;border-color:#d43a2b}.lk[data-ax="1"].on{background:#1f9d3a;border-color:#1f9d3a}.lk[data-ax="2"].on{background:#2b6fdb;border-color:#2b6fdb}
+#copyChip{display:none}#copyChip.on{background:var(--acc);border-color:var(--acc);color:#fff}
+#vcbBox{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:9px;padding:3px 4px 3px 10px;background:var(--bg)}
+#vcbLbl{font-size:12px;color:var(--mute);white-space:nowrap}
+#vcb{width:150px;height:32px;border:0;background:none;font-size:16px;font-weight:600;text-align:right;font-variant-numeric:tabular-nums;outline:none}
+#vcb.typing{color:var(--acc)}
+#vcbBox span{font-size:12px;color:var(--mute);padding-right:6px}
+</style>
+<footer id="stat">
+  <div id="hint"></div>
+  <div id="locks">ล็อกแกน
+    <button class="lk" data-ax="0" title="ลูกศรขวา">X</button><button class="lk" data-ax="1" title="ลูกศรซ้าย">Y</button><button class="lk" data-ax="2" title="ลูกศรขึ้น">Z</button>
+    <button class="lk" id="copyChip" title="Ctrl">ก๊อปปี้</button>
+  </div>
+  <label id="vcbBox"><span id="vcbLbl">ความยาว</span><input id="vcb" inputmode="decimal" autocomplete="off" aria-label="ใส่ตัวเลข"><span>mm</span></label>
+</footer>
+</div>
+
+<style>
+#modal{position:fixed;inset:0;z-index:50;display:none;place-items:center;background:#0006;padding:12px}
+#modal.open{display:grid}
+.mbox{background:var(--chrome);border-radius:14px;max-width:min(980px,100%);width:100%;max-height:92vh;overflow:auto;padding:18px 20px;box-shadow:0 20px 50px #0005}
+.mbox.sm{max-width:380px}
+.mbox h3{margin:0 0 12px;font-size:18px;font-weight:600}
+.mbox .frm input,.mbox .frm select{height:38px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 8px;font-size:16px;width:100%}
+.prt{display:grid;grid-template-columns:270px minmax(0,1fr);gap:18px}
+.prt .chk{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:14px}
+.prt .chk label{display:flex;align-items:center;gap:6px;min-height:32px}
+#pPrev{background:#8a8780;border-radius:10px;padding:12px;display:flex;flex-direction:column;align-items:center;gap:12px;max-height:68vh;overflow:auto}
+#pPrev canvas{background:#fff;box-shadow:0 4px 14px #0004;max-width:100%}
+#pWarn{color:#c0392b;font-size:13px;min-height:18px;margin-top:6px}
+.keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:4px 24px;font-size:14px}
+.keys div{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--line)}
+kbd{font:600 12px/1 system-ui,sans-serif;padding:4px 7px;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;background:var(--bg);white-space:nowrap}
+#menu{position:fixed;z-index:40;display:none;min-width:220px;background:var(--chrome);border:1px solid var(--line);border-radius:10px;padding:5px;box-shadow:0 10px 30px #0003}
+#menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:9px 12px;border-radius:7px;font-size:14px}
+#menu button:hover{background:var(--hov)}
+#menu hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:60;background:#1e2022;color:#fff;padding:8px 14px;border-radius:9px;font-size:14px;display:none;max-width:90vw}
+#printArea{display:none}
+@media (max-width:760px){.prt{grid-template-columns:minmax(0,1fr)}}
+@media print{body{overflow:visible}#app,#modal,#menu,#toast{display:none!important}#printArea{display:block}#printArea img{display:block;page-break-after:always}}
+</style>
+<div id="modal"><div class="mbox" id="mbox"></div></div>
+<div id="menu"></div>
+<div id="toast"></div>
+<div id="printArea"></div>
+<input type="file" id="fileIn" accept=".json,application/json" hidden>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+/* =====================================================================
+   Mini Sketch: โปรแกรมเขียนแบบ 3 มิติแบบมินิสำหรับงานไม้ (หน่วย mm)
+   โครงสร้างโค้ด (อ่าน README.md ประกอบ)
+   1. CONFIG & HELPERS     ค่าคงที่ ฟังก์ชันช่วย
+   2. MODEL & HISTORY      ข้อมูลงาน (M) ย้อนกลับ/ทำซ้ำ บันทึกอัตโนมัติ
+   3. SCENE                Three.js: สร้างภาพจาก M
+   4. CAMERA               หมุน เลื่อน ซูม มุมมอง
+   5. SNAP                 จุดดูด แกนอนุมาน
+   6. TOOLS                เครื่องมือแต่ละตัว (เพิ่มเครื่องมือใหม่ที่นี่)
+   7. COMMANDS             แบ่งครึ่ง แบ่ง N ส่วน เส้นกลาง ลบ
+   8. UI                   แถบเครื่องมือ แผงข้อมูล รายการตัดไม้ เมนู
+   9. INPUT                เมาส์ ทัชสกรีน คีย์บอร์ด ช่องตัวเลข (VCB)
+   10. PRINT               แผ่นงานพิมพ์ / PDF
+   11. FILE                บันทึก / เปิดไฟล์
+   12. START
+   ===================================================================== */
+(() => {
+'use strict';
+if (!window.THREE) { document.getElementById('nolib').style.display = 'grid'; return; }
+
+/* ---------- 1. CONFIG & HELPERS ---------- */
+const CFG = {
+  snapPx: 14, snapPxTouch: 26,       // ระยะดูด (พิกเซล)
+  wood: 0xe0b072, flat: 0xdfe3e8, sel: 0x8fbaf2, edge: 0x1b1b1b, edgeSel: 0x1f6fe0,
+  guide: 0x6d8bb0, dim: 0x2b4f8a,
+  storeKey: 'minisketch.v1'
+};
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const fa = a => V(a[0], a[1], a[2]);
+const r1 = n => Math.round(n * 10) / 10;
+const ta = v => [r1(v.x), r1(v.y), r1(v.z)];
+const g = (v, i) => v.getComponent(i);
+const AXV = [V(1, 0, 0), V(0, 1, 0), V(0, 0, 1)];
+const AXC = ['#d43a2b', '#1f9d3a', '#2b6fdb'];
+const AXN = ['แกนแดง (X)', 'แกนเขียว (Y)', 'แกนน้ำเงิน (Z)'];
+const IP = [[1, 2], [0, 2], [0, 1]];          // แกนในระนาบ ของระนาบที่ตั้งฉากกับแกน i
+const POINTK = new Set(['end', 'mid', 'center', 'gpoint']);
+const KNAME = { end: 'ปลายเส้น', mid: 'จุดกึ่งกลาง', center: 'กึ่งกลางหน้า', gpoint: 'จุดแบ่ง', edge: 'บนเส้น', face: 'บนหน้า' };
+const fmt = n => { n = r1(n); return Number.isInteger(n) ? String(n) : n.toFixed(1); };
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const inFrame = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
+let toastT = 0;
+function toast(msg, ms = 2600) { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => t.style.display = 'none', ms); }
+
+/* ---------- 2. MODEL & HISTORY ----------
+   M.parts   ชิ้นงาน (กล่องตามแกน) {id,name,min:[x,y,z],max:[x,y,z]}  ถ้าด้านใดหนา 0 = หน้าเรียบ (สี่เหลี่ยม)
+   M.lines   เส้น {id,a,b}       M.guides เส้นไกด์ (เส้นประ) {id,a,b}
+   M.gpoints จุดแบ่ง {id,p}       M.dims   เส้นบอกขนาด {id,a,b,off}                         */
+const emptyModel = () => ({ v: 1, parts: [], lines: [], guides: [], gpoints: [], dims: [], nextId: 1 });
+let M = emptyModel();
+const TY = { p: 'parts', l: 'lines', g: 'guides', q: 'gpoints', d: 'dims' };
+const nid = () => M.nextId++;
+const ent = key => key ? (M[TY[key[0]]] || []).find(e => e.id === +key.slice(1)) : null;
+const part = id => M.parts.find(p => p.id === id);
+const undoStack = [], redoStack = [];
+function pushUndo() { undoStack.push(JSON.stringify(M)); if (undoStack.length > 200) undoStack.shift(); redoStack.length = 0; }
+function undo() { cancelTool(); if (!undoStack.length) return toast('ไม่มีอะไรให้ย้อนแล้ว'); redoStack.push(JSON.stringify(M)); M = JSON.parse(undoStack.pop()); S.sel.clear(); S.lastOp = null; changed(); }
+function redo() { cancelTool(); if (!redoStack.length) return; undoStack.push(JSON.stringify(M)); M = JSON.parse(redoStack.pop()); S.sel.clear(); S.lastOp = null; changed(); }
+let saveT = 0;
+function scheduleSave() { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(CFG.storeKey, JSON.stringify({ name: $('fname').value, model: M })); } catch (e) { } }, 400); }
+function changed(save = true) { rebuild(); renderPanel(); if (save) scheduleSave(); }
+function addPart(a, b, name = '') {
+  const p = { id: nid(), name, min: [0, 1, 2].map(i => r1(Math.min(g(a, i), g(b, i)))), max: [0, 1, 2].map(i => r1(Math.max(g(a, i), g(b, i)))) };
+  M.parts.push(p); return p;
+}
+const isFlat = p => [0, 1, 2].some(i => p.max[i] - p.min[i] < 1e-6);
+
+/* ---------- 3. SCENE ---------- */
+const vp = $('vp'), cv = $('cv');
+let W = 1, H = 1;
+const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(35, 1, 5, 400000);
+camera.up.set(0, 0, 1);
+const hemi = new THREE.HemisphereLight(0xffffff, 0x8a7f70, 0.75); hemi.position.set(0, 0, 1); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffffff, 0.55); sun.position.set(0.5, -0.8, 1); scene.add(sun);
+const gHelp = new THREE.Group(), gModel = new THREE.Group(), gTemp = new THREE.Group();
+scene.add(gHelp, gModel, gTemp);
+const unitBox = new THREE.BoxGeometry(1, 1, 1);
+const PO = { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 };
+const matWood = new THREE.MeshLambertMaterial({ color: CFG.wood, ...PO });
+const matFlat = new THREE.MeshLambertMaterial({ color: CFG.flat, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }); // หน้าเรียบวาดทับหน้าชิ้นงานได้
+const matSel = new THREE.MeshLambertMaterial({ color: CFG.sel, side: THREE.DoubleSide, ...PO });
+const lmEdge = new THREE.LineBasicMaterial({ color: CFG.edge });
+const lmSel = new THREE.LineBasicMaterial({ color: CFG.edgeSel });
+const lmDim = new THREE.LineBasicMaterial({ color: CFG.dim });
+const lmGuide = new THREE.LineDashedMaterial({ color: CFG.guide, dashSize: 30, gapSize: 25 });
+let meshes = [];
+const SN = { points: [], edges: [] };       // แคชจุดดูด
+let labelList = [];
+
+function segGeom(segs) {
+  const a = new Float32Array(segs.length * 6);
+  segs.forEach((s, i) => { a.set([s[0].x, s[0].y, s[0].z, s[1].x, s[1].y, s[1].z], i * 6); });
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(a, 3)); return geo;
+}
+function boxCorners(p) {
+  const c = [];
+  for (const [i, j, k] of [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]])
+    c.push(V(i ? p.max[0] : p.min[0], j ? p.max[1] : p.min[1], k ? p.max[2] : p.min[2]));
+  return c;
+}
+const EDX = [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]];
+function partEdges(p) { const c = boxCorners(p); return EDX.map(([a, b]) => [c[a], c[b]]).filter(s => s[0].distanceTo(s[1]) > 1e-6); }
+function dimSegs(d) {
+  const a = fa(d.a), b = fa(d.b), off = fa(d.off), A = a.clone().add(off), B = b.clone().add(off);
+  const L = a.distanceTo(b), ex = Math.min(40, Math.max(5, L * 0.04));
+  const od = off.length() > 1e-6 ? off.clone().normalize() : V();
+  const u = b.clone().sub(a).normalize();
+  const tick = od.clone().add(u).normalize().multiplyScalar(ex * 0.6);
+  return [[a, A.clone().addScaledVector(od, ex)], [b, B.clone().addScaledVector(od, ex)], [A, B],
+    [A.clone().sub(tick), A.clone().add(tick)], [B.clone().sub(tick), B.clone().add(tick)]];
+}
+function crossSegs(p, s = 25) { return [0, 1, 2].map(i => [p.clone().addScaledVector(AXV[i], -s), p.clone().addScaledVector(AXV[i], s)]); }
+
+function clearGroup(gr) { while (gr.children.length) { const o = gr.children.pop(); if (o.geometry && o.geometry !== unitBox) o.geometry.dispose(); if (o.userData.ownMat) o.material.dispose(); } }
+
+function rebuild() {
+  clearGroup(gModel); meshes = []; labelList = []; $('labels').innerHTML = '';
+  const eN = [], eS = [], guides = [], dims = [];
+  for (const p of M.parts) {
+    const k = 'p' + p.id, sel = S.sel.has(k), fl = isFlat(p);
+    const m = new THREE.Mesh(unitBox, sel ? matSel : fl ? matFlat : matWood);
+    m.scale.set(...[0, 1, 2].map(i => Math.max(p.max[i] - p.min[i], 0.01)));
+    m.position.set(...[0, 1, 2].map(i => (p.max[i] + p.min[i]) / 2));
+    m.userData.id = p.id; m.userData.flat = fl; gModel.add(m); meshes.push(m);
+    (sel ? eS : eN).push(...partEdges(p));
+  }
+  for (const l of M.lines) (S.sel.has('l' + l.id) ? eS : eN).push([fa(l.a), fa(l.b)]);
+  for (const q of M.guides) (S.sel.has('g' + q.id) ? eS : guides).push([fa(q.a), fa(q.b)]);
+  for (const q of M.gpoints) (S.sel.has('q' + q.id) ? eS : guides).push(...crossSegs(fa(q.p), 20));
+  for (const d of M.dims) {
+    (S.sel.has('d' + d.id) ? eS : dims).push(...dimSegs(d));
+    addLabel(fa(d.a).add(fa(d.b)).multiplyScalar(0.5).add(fa(d.off)), fmt(fa(d.a).distanceTo(fa(d.b))));
+  }
+  if (eN.length) gModel.add(new THREE.LineSegments(segGeom(eN), lmEdge));
+  if (eS.length) gModel.add(new THREE.LineSegments(segGeom(eS), lmSel));
+  if (dims.length) gModel.add(new THREE.LineSegments(segGeom(dims), lmDim));
+  if (guides.length) { const ls = new THREE.LineSegments(segGeom(guides), lmGuide); ls.computeLineDistances(); gModel.add(ls); }
+  buildSnapCache();
+  requestRender();
+}
+function addLabel(pos, text) { const el = document.createElement('div'); el.className = 'dl'; el.textContent = text; $('labels').appendChild(el); labelList.push({ el, pos }); }
+
+// ภาพชั่วคราวระหว่างใช้เครื่องมือ
+function clearTemp() { clearGroup(gTemp); requestRender(); }
+function tempSeg(a, b, color = '#222', dashed = false) {
+  const geo = segGeom([[a, b]]);
+  const mat = dashed ? new THREE.LineDashedMaterial({ color, dashSize: camDist() * 0.012, gapSize: camDist() * 0.008 }) : new THREE.LineBasicMaterial({ color });
+  const l = new THREE.LineSegments(geo, mat); l.userData.ownMat = true; if (dashed) l.computeLineDistances();
+  gTemp.add(l); requestRender();
+}
+function tempSegs(segs, color) { const l = new THREE.LineSegments(segGeom(segs), new THREE.LineBasicMaterial({ color })); l.userData.ownMat = true; gTemp.add(l); requestRender(); }
+function tempQuad(c, color = 0x2f7de1, op = 0.2) {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([c[0], c[1], c[2], c[0], c[2], c[3]].flatMap(v => [v.x, v.y, v.z])), 3));
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  m.userData.ownMat = true; gTemp.add(m);
+  tempSegs([[c[0], c[1]], [c[1], c[2]], [c[2], c[3]], [c[3], c[0]]], color);
+}
+function hoverHi(key, color = '#5c9df0') {
+  const e = ent(key); if (!e) return;
+  const t = key[0];
+  if (t === 'p') tempSegs(partEdges(e), color);
+  else if (t === 'l' || t === 'g') tempSegs([[fa(e.a), fa(e.b)]], color);
+  else if (t === 'q') tempSegs(crossSegs(fa(e.p), 30), color);
+  else if (t === 'd') tempSegs(dimSegs(e), color);
+}
+
+// พื้น กริด แกน (สีตามธีม)
+function cssColor(v) { const d = document.createElement('div'); d.style.color = `var(${v})`; document.body.appendChild(d); const c = getComputedStyle(d).color; d.remove(); return c; }
+function buildHelpers() {
+  clearGroup(gHelp);
+  scene.background = new THREE.Color(cssColor('--canvas'));
+  const g1 = new THREE.GridHelper(20000, 200, cssColor('--grid'), cssColor('--grid'));
+  const g2 = new THREE.GridHelper(20000, 20, cssColor('--gridM'), cssColor('--gridM'));
+  for (const gr of [g1, g2]) { gr.rotation.x = Math.PI / 2; gr.position.z = -0.5; gHelp.add(gr); }
+  for (let i = 0; i < 3; i++) {
+    const pos = new THREE.Line(segGeom([[V(), AXV[i].clone().multiplyScalar(60000)]]), new THREE.LineBasicMaterial({ color: AXC[i] }));
+    const neg = new THREE.Line(segGeom([[V(), AXV[i].clone().multiplyScalar(-60000)]]), new THREE.LineDashedMaterial({ color: AXC[i], dashSize: 80, gapSize: 80 }));
+    neg.computeLineDistances(); pos.userData.ownMat = neg.userData.ownMat = true; gHelp.add(pos, neg);
+  }
+  requestRender();
+}
+
+let raf = 0;
+function requestRender() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; renderer.render(scene, camera); updateLabels(); }); }
+function updateLabels() {
+  for (const L of labelList) { const s = scr(L.pos); const vis = s.z < 1 && s.z > -1; L.el.style.display = vis ? '' : 'none'; if (vis) { L.el.style.left = s.x + 'px'; L.el.style.top = s.y + 'px'; } }
+}
+function resize() {
+  W = vp.clientWidth || 1; H = vp.clientHeight || 1;
+  renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); requestRender();
+}
+const vpRO = new ResizeObserver(resize); vpRO.observe(vp);
+
+/* ---------- 4. CAMERA ---------- */
+const target = V(300, 200, 200);
+camera.position.set(3200, -4200, 2800);
+function camDist() { return camera.position.distanceTo(target); }
+function applyCam() {
+  const f = target.clone().sub(camera.position).normalize();
+  if (Math.abs(f.z) > 0.999) camera.up.set(0, 1, 0); else camera.up.set(0, 0, 1);
+  camera.lookAt(target);
+  const d = camDist(); camera.near = Math.max(1, d * 0.002); camera.far = d * 100 + 100000;
+  camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+  requestRender();
+}
+function camAxes() { camera.updateMatrixWorld(); return { right: V().setFromMatrixColumn(camera.matrixWorld, 0), up: V().setFromMatrixColumn(camera.matrixWorld, 1) }; }
+function orbit(dx, dy, pivot) {
+  const P = camera.position.clone(), T0 = target.clone();
+  const rot = (v, axis, ang) => v.sub(pivot).applyAxisAngle(axis, ang).add(pivot);
+  rot(camera.position, AXV[2], -dx * 0.006); rot(target, AXV[2], -dx * 0.006);
+  const r = target.clone().sub(camera.position).cross(AXV[2]); r.z = 0;
+  if (r.lengthSq() < 1e-6) { r.copy(camAxes().right); r.z = 0; }
+  if (r.lengthSq() < 1e-8) r.set(1, 0, 0); r.normalize();
+  const P2 = camera.position.clone(), T2 = target.clone();
+  rot(camera.position, r, -dy * 0.006); rot(target, r, -dy * 0.006);
+  const f = target.clone().sub(camera.position).normalize();
+  if (Math.abs(f.z) > 0.9995) { camera.position.copy(P2); target.copy(T2); }
+  if (!isFinite(camera.position.x)) { camera.position.copy(P); target.copy(T0); }
+  applyCam();
+}
+function pan(dx, dy, pivot) {
+  const { right, up } = camAxes();
+  const fwd = target.clone().sub(camera.position).normalize();
+  const d = Math.max(10, pivot.clone().sub(camera.position).dot(fwd));
+  const wpp = 2 * d * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / H;
+  const mv = right.multiplyScalar(-dx * wpp).add(up.multiplyScalar(dy * wpp));
+  camera.position.add(mv); target.add(mv); applyCam();
+}
+function zoomAt(x, y, f) {
+  setRay(x, y);
+  const fh = pickFace();
+  let P = fh ? fh.point : planeHit(2, 0);
+  if (!P || P.distanceTo(camera.position) > camDist() * 20) P = ray.ray.at(camDist(), V());
+  if (f < 1 && P.distanceTo(camera.position) * f < 20) return;
+  camera.position.sub(P).multiplyScalar(f).add(P);
+  target.sub(P).multiplyScalar(f).add(P);
+  applyCam();
+}
+function modelBox() {
+  const b = new THREE.Box3();
+  for (const p of M.parts) { b.expandByPoint(fa(p.min)); b.expandByPoint(fa(p.max)); }
+  for (const l of [...M.lines, ...M.guides, ...M.dims]) { b.expandByPoint(fa(l.a)); b.expandByPoint(fa(l.b)); }
+  for (const q of M.gpoints) b.expandByPoint(fa(q.p));
+  if (b.isEmpty()) { b.expandByPoint(V(0, 0, 0)); b.expandByPoint(V(1000, 1000, 500)); }
+  return b;
+}
+function zoomExtents(dir) {
+  const b = modelBox(), c = b.getCenter(V()), rad = Math.max(200, b.getSize(V()).length() / 2);
+  const d = dir ? dir.clone().normalize() : camera.position.clone().sub(target).normalize();
+  const dist = rad / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2) * Math.min(1, camera.aspect)) * 1.05;
+  target.copy(c); camera.position.copy(c).addScaledVector(d, dist); applyCam();
+}
+const VIEWDIR = { iso: V(1, -1.25, 0.95), top: V(0, 0, 1), front: V(0, -1, 0), side: V(1, 0, 0) };
+function setView(v) { if (v === 'fit') return zoomExtents(); zoomExtents(VIEWDIR[v]); }
+
+/* ---------- 5. SNAP ---------- */
+const ray = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+function setRay(x, y) { ndc.set(x / W * 2 - 1, -(y / H) * 2 + 1); ray.setFromCamera(ndc, camera); }
+function scr(v) { const p = v.clone().project(camera); return { x: (p.x + 1) / 2 * W, y: (1 - p.y) / 2 * H, z: p.z }; }
+let lastPtrTouch = false;
+const thrPx = () => lastPtrTouch ? CFG.snapPxTouch : CFG.snapPx;
+function pickFace() {
+  const hits = ray.intersectObjects(meshes, false).filter(h => h.face);
+  if (hits.length > 1) { // หน้าเรียบที่วาดทับบนหน้าชิ้นงาน ให้เลือกหน้าเรียบก่อน
+    const fl = hits.find(h => h.object.userData.flat && h.distance < hits[0].distance + 0.6);
+    if (fl) hits.unshift(fl);
+  }
+  for (const h of hits) {
+    if (!h.face) continue;
+    const n = h.face.normal, ax = Math.abs(n.x) > .5 ? 0 : Math.abs(n.y) > .5 ? 1 : 2;
+    return { id: h.object.userData.id, point: h.point.clone(), axis: ax, sign: Math.sign(g(n, ax)) || 1, distance: h.distance };
+  }
+  return null;
+}
+function faceC(fh) { const p = part(fh.id); return fh.sign > 0 ? p.max[fh.axis] : p.min[fh.axis]; }
+function faceRect(fh) {
+  const p = part(fh.id), a = fh.axis, c = faceC(fh), [u, v] = IP[a];
+  return { a, c, u, v, u0: p.min[u], u1: p.max[u], v0: p.min[v], v1: p.max[v] };
+}
+function pt3(a, c, u, uv, v, vv) { const p = V(); p.setComponent(a, c); p.setComponent(u, uv); p.setComponent(v, vv); return p; }
+function faceCorners(fr) { return [pt3(fr.a, fr.c, fr.u, fr.u0, fr.v, fr.v0), pt3(fr.a, fr.c, fr.u, fr.u1, fr.v, fr.v0), pt3(fr.a, fr.c, fr.u, fr.u1, fr.v, fr.v1), pt3(fr.a, fr.c, fr.u, fr.u0, fr.v, fr.v1)]; }
+function planeHit(axis, c) { const pl = new THREE.Plane(AXV[axis].clone(), -c); const t = V(); return ray.ray.intersectPlane(pl, t) ? t : null; }
+// พารามิเตอร์ s ของจุดบนเส้น p+s*u (u หนึ่งหน่วย) ที่ใกล้ลำแสงจากเมาส์ที่สุด
+function lineParam(p, u) {
+  const o = ray.ray.origin, d = ray.ray.direction, w0 = p.clone().sub(o);
+  const b = u.dot(d), dd = u.dot(w0), e = d.dot(w0), den = 1 - b * b;
+  if (Math.abs(den) < 1e-9) return null;
+  return (b * e - dd) / den;
+}
+function rayToSeg(a, b) {
+  const u = b.clone().sub(a), len = u.length(); if (len < 1e-6) return null; u.divideScalar(len);
+  const s = lineParam(a, u); if (s == null) return null;
+  return a.clone().addScaledVector(u, Math.min(len, Math.max(0, s)));
+}
+function buildSnapCache() {
+  const pts = [], seen = new Set(), edges = [];
+  const add = (v, kind, ref) => { const k = kind + ta(v).join(','); if (seen.has(k)) return; seen.add(k); pts.push({ v, kind, ref }); };
+  add(V(), 'end', null);
+  for (const p of M.parts) {
+    const ref = 'p' + p.id, es = partEdges(p);
+    for (const c of boxCorners(p)) add(c, 'end', ref);
+    for (const [a, b] of es) { add(a.clone().add(b).multiplyScalar(.5), 'mid', ref); edges.push({ a, b, ref }); }
+    const ctr = fa(p.min).add(fa(p.max)).multiplyScalar(.5);
+    for (let i = 0; i < 3; i++) for (const s of [p.min[i], p.max[i]]) {
+      const [u, v] = IP[i]; if (p.max[u] - p.min[u] < 1e-6 || p.max[v] - p.min[v] < 1e-6) continue;
+      const c = ctr.clone(); c.setComponent(i, s); add(c, 'center', ref);
+    }
+  }
+  for (const [arr, t] of [[M.lines, 'l'], [M.guides, 'g']]) for (const l of arr) {
+    const a = fa(l.a), b = fa(l.b), ref = t + l.id;
+    add(a, 'end', ref); add(b, 'end', ref); add(a.clone().add(b).multiplyScalar(.5), 'mid', ref); edges.push({ a, b, ref });
+  }
+  for (const q of M.gpoints) add(fa(q.p), 'gpoint', 'q' + q.id);
+  for (const d of M.dims) { const s = dimSegs(d)[2]; edges.push({ a: s[0], b: s[1], ref: 'd' + d.id, noSnap: true }); }
+  SN.points = pts; SN.edges = edges;
+}
+const PRI = { end: 0, gpoint: 0.5, mid: 2, center: 4 };
+function findSnap(x, y, opt = {}) {
+  setRay(x, y);
+  const fh = pickFace(), thr = thrPx(), cp = camera.position;
+  const hidden = d => fh && d > fh.distance + 1.5;
+  const skip = opt.skipRef || null;
+  let best = null, bd = 1e9;
+  for (const c of SN.points) {
+    if (skip && c.ref === skip) continue;
+    const s = scr(c.v); if (s.z > 1 || s.z < -1) continue;
+    const d = Math.hypot(s.x - x, s.y - y); if (d > thr) continue;
+    if (hidden(c.v.distanceTo(cp))) continue;
+    const sc = d + PRI[c.kind]; if (sc < bd) { bd = sc; best = c; }
+  }
+  if (best) return { p: best.v.clone(), kind: best.kind, ref: best.ref, fh };
+  let be = null, bed = 1e9;
+  for (const e of SN.edges) {
+    if (skip && e.ref === skip) continue;
+    const p = rayToSeg(e.a, e.b); if (!p) continue;
+    const s = scr(p); if (s.z > 1) continue;
+    const d = Math.hypot(s.x - x, s.y - y); if (d > thr * 0.8) continue;
+    if (hidden(p.distanceTo(cp))) continue;
+    if (d < bed) { bed = d; be = { p, kind: 'edge', ref: e.ref, a: e.a, b: e.b, noSnap: e.noSnap, fh }; }
+  }
+  if (be) return be;
+  if (fh && !(skip && 'p' + fh.id === skip)) {
+    const p = fh.point.clone(); for (const i of IP[fh.axis]) p.setComponent(i, Math.round(g(p, i))); p.setComponent(fh.axis, faceC(fh));
+    return { p, kind: 'face', ref: 'p' + fh.id, fh };
+  }
+  return { p: null, fh: null };
+}
+function axisInfer(from, x, y) {
+  const s0 = scr(from), mx = x - s0.x, my = y - s0.y;
+  if (Math.hypot(mx, my) < 12) return null;
+  const L = Math.max(50, camera.position.distanceTo(from) * 0.1);
+  let best = null, bd = 10;
+  for (let i = 0; i < 3; i++) {
+    const s1 = scr(from.clone().addScaledVector(AXV[i], L)); let dx = s1.x - s0.x, dy = s1.y - s0.y; const dl = Math.hypot(dx, dy);
+    if (dl < 2) continue; dx /= dl; dy /= dl;
+    const perp = Math.abs(mx * dy - my * dx); if (perp < bd) { bd = perp; best = i; }
+  }
+  return best;
+}
+// หาจุดสำหรับเครื่องมือ: opt.from = จุดเริ่ม (ใช้แกนอนุมาน), opt.skipRef = ไม่ดูดเข้าชิ้นนี้
+function track(ev, opt = {}) {
+  const sn = findSnap(ev.x, ev.y, opt), from = opt.from;
+  const lock = S.lockAxis != null ? S.lockAxis : S.shiftAxis;
+  let out = null;
+  if (from) {
+    if (lock != null) {
+      let p;
+      if (sn.p && POINTK.has(sn.kind)) p = from.clone().addScaledVector(AXV[lock], sn.p.clone().sub(from).dot(AXV[lock]));
+      else { const s = lineParam(from, AXV[lock]); p = from.clone().addScaledVector(AXV[lock], s == null ? 0 : Math.round(s)); }
+      out = { p, kind: 'axis', axis: lock, locked: true, fh: sn.fh };
+    } else if (sn.p && POINTK.has(sn.kind)) out = sn;
+    else {
+      const ai = axisInfer(from, ev.x, ev.y);
+      if (ai != null) { const s = lineParam(from, AXV[ai]); if (s != null) out = { p: from.clone().addScaledVector(AXV[ai], Math.round(s)), kind: 'axis', axis: ai, fh: sn.fh }; }
+    }
+  }
+  if (!out && sn.p) out = sn;
+  if (!out && from) { // ระนาบผ่านจุดเริ่ม ตั้งฉากกับแนวมอง
+    const n = target.clone().sub(camera.position).normalize(), pl = new THREE.Plane().setFromNormalAndCoplanarPoint(n, from), t = V();
+    if (ray.ray.intersectPlane(pl, t)) out = { p: V(Math.round(t.x), Math.round(t.y), Math.round(t.z)), kind: 'free' };
+  }
+  if (!out) { const h = planeHit(2, 0); if (h) out = { p: V(Math.round(h.x), Math.round(h.y), 0), kind: 'ground' }; }
+  if (!out) out = { p: null };
+  S.lastInferAxis = out.kind === 'axis' ? out.axis : null;
+  return out;
+}
+function marker(t) {
+  const mk = $('mk'), mt = $('mkt');
+  if (!t || !t.p || !t.kind || t.kind === 'ground' || t.kind === 'free') { mk.style.display = mt.style.display = 'none'; return; }
+  const s = scr(t.p); mk.dataset.k = t.kind; mk.style.display = 'block'; mk.style.left = s.x + 'px'; mk.style.top = s.y + 'px';
+  mk.style.borderColor = t.kind === 'axis' ? AXC[t.axis] : ''; mk.style.background = t.kind === 'axis' ? AXC[t.axis] : '';
+  mt.textContent = t.kind === 'axis' ? (t.locked ? 'ล็อก ' : '') + AXN[t.axis] : KNAME[t.kind];
+  mt.style.display = 'block'; mt.style.left = (s.x + 12) + 'px'; mt.style.top = (s.y + 10) + 'px';
+}
+function tip(text, ev) { const t = $('tip'); if (!text) { t.style.display = 'none'; return; } t.textContent = text; t.style.display = 'block'; t.style.left = (ev.x + 14) + 'px'; t.style.top = (ev.y - 30) + 'px'; }
+const colorOf = t => t && t.kind === 'axis' ? AXC[t.axis] : '#222';
+
+/* ---------- 6. TOOLS ----------
+   เครื่องมือแต่ละตัวเป็นอ็อบเจกต์: {key, name, label(ช่องตัวเลข), icon, hint(), move(ev), down(ev), up(ev,dragged), vcb(v), cancel()}
+   ev = {x,y,shift,ctrl}  พิกัดพิกเซลในจอวาด   v = ผลจาก parseVCB()
+   เพิ่มเครื่องมือใหม่: เขียนอ็อบเจกต์ใน TOOLS แล้วใส่ id ใน TOOL_ORDER                         */
+const S = { tool: 'select', step: 0, d: null, sel: new Set(), lastOp: null, lockAxis: null, shiftAxis: null, lastInferAxis: null, opOpen: false, copyMode: false };
+const ICON = {
+  select: '<path d="M6 3l13 8-6 1.6L10.5 19z"/>',
+  line: '<path d="M5 19L19 5"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/>',
+  rect: '<rect x="4" y="6" width="16" height="12" rx="1"/>',
+  push: '<path d="M4 15h16v5H4z M12 12V3 M8 7l4-4 4 4"/>',
+  move: '<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>',
+  erase: '<path d="M15 4l5 5-10 10H6l-3-3z M9 10l5 5 M10 19h10"/>',
+  tape: '<circle cx="9" cy="12" r="6"/><circle cx="9" cy="12" r="1.5"/><path d="M15 12h6 M15 18h6"/>',
+  dim: '<path d="M3 7v10M21 7v10M3 12h18 M6 9l-3 3 3 3 M18 9l3 3-3 3"/>',
+  orbit: '<ellipse cx="12" cy="12" rx="9" ry="4"/><path d="M12 3v18 M17 6.5l2.5 1.5-1 2.6"/>',
+  pan: '<path d="M8 13V6a1.5 1.5 0 0 1 3 0v5 M11 11V4.5a1.5 1.5 0 0 1 3 0V11 M14 11V6.5a1.5 1.5 0 0 1 3 0V14a6 6 0 0 1-6 6h-.5a6 6 0 0 1-5-2.7L3.6 14a1.5 1.5 0 0 1 2.5-1.6L8 14"/>'
+};
+const TOOLS = {};
+
+TOOLS.select = {
+  key: ' ', kl: 'Space', name: 'เลือก', label: 'ความยาว',
+  hint: () => '<b>เลือก</b> คลิกชิ้นงาน (Shift = เพิ่ม/ลด) · ลากกรอบ: ซ้าย→ขวา เลือกที่อยู่ในกรอบ, ขวา→ซ้าย เลือกที่แตะกรอบ · Delete = ลบ',
+  move(ev) {
+    clearTemp();
+    if (S.d && S.d.box) { const b = $('band'), x = Math.min(ev.x, S.d.x0), y = Math.min(ev.y, S.d.y0); b.style.display = 'block'; b.className = ev.x < S.d.x0 ? 'cross' : ''; Object.assign(b.style, { left: x + 'px', top: y + 'px', width: Math.abs(ev.x - S.d.x0) + 'px', height: Math.abs(ev.y - S.d.y0) + 'px' }); return; }
+    const h = hoverEnt(ev); if (h && !S.sel.has(h)) hoverHi(h);
+  },
+  down(ev) {
+    const h = hoverEnt(ev);
+    if (h) { if (ev.shift || ev.ctrl) { S.sel.has(h) ? S.sel.delete(h) : S.sel.add(h); } else { S.sel.clear(); S.sel.add(h); } S.d = null; changed(false); }
+    else S.d = { box: true, x0: ev.x, y0: ev.y };
+  },
+  up(ev, dragged) {
+    if (!S.d || !S.d.box) return;
+    $('band').style.display = 'none';
+    if (dragged) boxSelect(S.d.x0, S.d.y0, ev.x, ev.y, ev.shift); else if (!ev.shift) S.sel.clear();
+    S.d = null; changed(false);
+  }
+};
+
+TOOLS.line = {
+  key: 'l', name: 'เส้นตรง', label: 'ความยาว', draw: true,
+  hint: () => S.step ? '<b>เส้น</b> คลิกจุดถัดไป หรือพิมพ์ความยาวแล้ว Enter · ลากขนานแกนเพื่อล็อกสี · Esc = จบ' : '<b>เส้น</b> คลิกจุดเริ่มต้น (วาด 4 เส้นปิดเป็นสี่เหลี่ยมจะได้หน้าอัตโนมัติ)',
+  move(ev) {
+    clearTemp();
+    if (!S.step) { marker(track(ev)); return; }
+    const t = track(ev, { from: S.d.a }); if (!t.p) return;
+    S.d.b = t.p; marker(t); tempSeg(S.d.a, t.p, colorOf(t));
+    const L = S.d.a.distanceTo(t.p); tip(fmt(L) + ' mm', ev); vcbShow(fmt(L));
+  },
+  down(ev) {
+    if (!S.step) { const t = track(ev); if (!t.p) return; S.d = { a: t.p.clone(), b: t.p.clone(), chain: [t.p.clone()], ids: [] }; S.step = 1; refreshHint(); return; }
+    this.move(ev); this.add();
+  },
+  up(ev, dragged) { if (S.step && dragged) { this.move(ev); this.add(); } },
+  add() {
+    const d = S.d; if (d.a.distanceTo(d.b) < 0.5) return;
+    pushUndo();
+    const l = { id: nid(), a: ta(d.a), b: ta(d.b) }; M.lines.push(l); d.ids.push(l.id); d.chain.push(d.b.clone());
+    S.lastOp = { kind: 'line', id: l.id };
+    if (d.b.distanceTo(d.chain[0]) < 0.5) { tryMakeFace(d.chain, d.ids); S.step = 0; S.d = null; clearTemp(); tip(); refreshHint(); }
+    else d.a = d.b.clone();
+    changed();
+  },
+  vcb(v) {
+    if (!v.nums || v.nums.length !== 1) return false;
+    const L = v.nums[0];
+    if (S.step) { const d = S.d, dir = d.b.clone().sub(d.a); if (dir.length() < 1e-6) return false; d.b = d.a.clone().addScaledVector(dir.normalize(), L); this.add(); return true; }
+    if (S.lastOp && S.lastOp.kind === 'line') { const l = ent('l' + S.lastOp.id); if (!l) return false; const a = fa(l.a), dir = fa(l.b).sub(a).normalize(); pushUndo(); l.b = ta(a.addScaledVector(dir, L)); changed(); return true; }
+    return false;
+  }
+};
+function tryMakeFace(pts, ids) {
+  if (ids.length !== 4) return;
+  const ax = [0, 1, 2].find(i => pts.every(p => Math.abs(g(p, i) - g(pts[0], i)) < 0.5)); if (ax == null) return;
+  const [u, v] = IP[ax];
+  for (let i = 0; i < 4; i++) { const a = pts[i], b = pts[i + 1]; const du = Math.abs(g(a, u) - g(b, u)) > 0.5, dv = Math.abs(g(a, v) - g(b, v)) > 0.5; if (du === dv) return; }
+  const us = new Set(pts.map(p => r1(g(p, u)))), vs = new Set(pts.map(p => r1(g(p, v)))); if (us.size !== 2 || vs.size !== 2) return;
+  M.lines = M.lines.filter(l => !ids.includes(l.id));
+  const lo = V(), hi = V(); lo.setComponent(ax, g(pts[0], ax)); hi.setComponent(ax, g(pts[0], ax));
+  lo.setComponent(u, Math.min(...us)); hi.setComponent(u, Math.max(...us)); lo.setComponent(v, Math.min(...vs)); hi.setComponent(v, Math.max(...vs));
+  addPart(lo, hi); toast('ปิดเส้นครบ ได้หน้าสี่เหลี่ยมแล้ว ใช้ P ดึงขึ้นได้');
+}
+
+TOOLS.rect = {
+  key: 'r', name: 'สี่เหลี่ยม', label: 'กว้าง,ยาว', draw: true,
+  hint: () => S.step ? '<b>สี่เหลี่ยม</b> คลิกมุมตรงข้าม หรือพิมพ์ <b>กว้าง,ยาว</b> เช่น 1200,600 แล้ว Enter' : '<b>สี่เหลี่ยม</b> คลิกมุมแรก (คลิกบนหน้าชิ้นงาน = วาดบนหน้านั้น) · หลังวาดเสร็จพิมพ์ขนาดแก้ได้',
+  move(ev) {
+    clearTemp();
+    if (!S.step) { const t = track(ev); marker(t); if (t.fh) tempQuad(faceCorners(faceRect(t.fh)), 0x2f7de1, 0.08); return; }
+    const d = S.d, sn = findSnap(ev.x, ev.y);
+    let p = sn.p && POINTK.has(sn.kind) ? sn.p.clone() : planeHit(d.axis, d.c);
+    if (!p) return;
+    if (!(sn.p && POINTK.has(sn.kind))) for (const i of IP[d.axis]) p.setComponent(i, Math.round(g(p, i)));
+    p.setComponent(d.axis, d.c); d.p2 = p; marker(sn.p && POINTK.has(sn.kind) ? sn : null);
+    this.preview(); const [u, v] = IP[d.axis];
+    const txt = fmt(Math.abs(g(p, u) - g(d.p1, u))) + ',' + fmt(Math.abs(g(p, v) - g(d.p1, v)));
+    vcbShow(txt); tip(txt.replace(',', ' × ') + ' mm', ev);
+  },
+  preview() { const d = S.d, [u, v] = IP[d.axis]; tempQuad([d.p1, pt3(d.axis, d.c, u, g(d.p2, u), v, g(d.p1, v)), d.p2, pt3(d.axis, d.c, u, g(d.p1, u), v, g(d.p2, v))]); },
+  down(ev) {
+    if (!S.step) {
+      const t = track(ev); if (!t.p) return;
+      let axis = 2, c = g(t.p, 2);
+      if (t.fh && Math.abs(g(t.p, t.fh.axis) - faceC(t.fh)) < 0.6) { axis = t.fh.axis; c = faceC(t.fh); }
+      const p1 = t.p.clone(); p1.setComponent(axis, c);
+      S.d = { p1, p2: p1.clone(), axis, c }; S.step = 1; refreshHint(); return;
+    }
+    this.move(ev); this.finish();
+  },
+  up(ev, dragged) { if (S.step && dragged) { this.move(ev); this.finish(); } },
+  finish() {
+    const d = S.d, [u, v] = IP[d.axis], du = g(d.p2, u) - g(d.p1, u), dv = g(d.p2, v) - g(d.p1, v);
+    if (Math.abs(du) < 0.5 || Math.abs(dv) < 0.5) return;
+    pushUndo(); const p = addPart(d.p1, d.p2);
+    S.lastOp = { kind: 'rect', id: p.id, axis: d.axis, p1: d.p1.clone(), su: Math.sign(du), sv: Math.sign(dv) };
+    S.step = 0; S.d = null; clearTemp(); tip(); marker(null); refreshHint(); changed();
+  },
+  vcb(v) {
+    const n = v.nums; if (!n || n.length < 2) return false;
+    if (S.step) {
+      const d = S.d, [u, w] = IP[d.axis];
+      const su = Math.sign(g(d.p2, u) - g(d.p1, u)) || 1, sv = Math.sign(g(d.p2, w) - g(d.p1, w)) || 1;
+      d.p2 = d.p1.clone(); d.p2.setComponent(u, g(d.p1, u) + su * n[0]); d.p2.setComponent(w, g(d.p1, w) + sv * n[1]);
+      this.finish(); return true;
+    }
+    const o = S.lastOp; if (!o || o.kind !== 'rect') return false;
+    const p = part(o.id); if (!p) return false;
+    const [u, w] = IP[o.axis], p2 = o.p1.clone(); p2.setComponent(u, g(o.p1, u) + o.su * n[0]); p2.setComponent(w, g(o.p1, w) + o.sv * n[1]);
+    pushUndo(); const np = { min: [0, 1, 2].map(i => r1(Math.min(g(o.p1, i), g(p2, i)))), max: [0, 1, 2].map(i => r1(Math.max(g(o.p1, i), g(p2, i)))) };
+    // คงความหนาเดิมถ้าดึงไปแล้ว
+    np.min[o.axis] = p.min[o.axis]; np.max[o.axis] = p.max[o.axis]; Object.assign(p, np); changed(); return true;
+  }
+};
+
+TOOLS.push = {
+  key: 'p', name: 'ดึงเป็น 3 มิติ', label: 'ระยะดึง', draw: true,
+  hint: () => S.step ? '<b>ดึง</b> เลื่อนเมาส์แล้วคลิก หรือพิมพ์ระยะ (ติดลบ = ดันเข้า) แล้ว Enter · ชี้ที่จุดของชิ้นอื่นเพื่อดึงให้สูงเท่ากัน' : '<b>ดึง/ดัน</b> คลิกที่หน้าของสี่เหลี่ยมหรือชิ้นงาน · หลังดึงพิมพ์ตัวเลขเพื่อแก้ระยะ',
+  move(ev) {
+    clearTemp();
+    if (!S.step) { setRay(ev.x, ev.y); const fh = pickFace(); marker(null); if (fh) tempQuad(faceCorners(faceRect(fh)), 0x2f7de1, 0.28); return; }
+    const d = S.d, sn = findSnap(ev.x, ev.y, { skipRef: 'p' + d.id });
+    let delta;
+    if (sn.p && POINTK.has(sn.kind)) { delta = g(sn.p, d.axis) - g(d.hit, d.axis); marker(sn); }
+    else { setRay(ev.x, ev.y); const s = lineParam(d.hit, AXV[d.axis]); if (s == null) return; delta = Math.round(s); marker(null); }
+    this.apply(delta); tip(fmt(d.out) + ' mm', ev);
+  },
+  apply(delta) {
+    const d = S.d, p = part(d.id), a = d.axis; p.min = [...d.omin]; p.max = [...d.omax];
+    const flat = d.omax[a] - d.omin[a] < 1e-6;
+    if (flat) { if (delta >= 0) p.max[a] = r1(d.omax[a] + delta); else p.min[a] = r1(d.omin[a] + delta); d.out = Math.abs(delta); if (delta) d.fdir = Math.sign(delta); }
+    else if (d.sign > 0) { p.max[a] = r1(Math.max(d.omin[a], d.omax[a] + delta)); d.out = p.max[a] - d.omax[a]; }
+    else { p.min[a] = r1(Math.min(d.omax[a], d.omin[a] + delta)); d.out = d.omin[a] - p.min[a]; }
+    rebuild(); vcbShow(fmt(d.out));
+  },
+  down(ev) {
+    if (!S.step) {
+      setRay(ev.x, ev.y); const fh = pickFace(); if (!fh) return;
+      const p = part(fh.id); pushUndo(); S.opOpen = true;
+      S.d = { id: fh.id, axis: fh.axis, sign: fh.sign, hit: fh.point.clone(), omin: [...p.min], omax: [...p.max], fdir: fh.sign, out: 0 };
+      S.d.hit.setComponent(fh.axis, faceC(fh)); S.step = 1; refreshHint(); return;
+    }
+    this.move(ev); this.commit();
+  },
+  up(ev, dragged) { if (S.step && dragged) { this.move(ev); this.commit(); } },
+  commit() {
+    const d = S.d; S.opOpen = false;
+    if (!d.out) undoStack.pop(); else { S.lastOp = { kind: 'pp', ...d }; const p = part(d.id); if (!p.name && !isFlat(p)) p.name = 'ชิ้น ' + M.parts.filter(q => !isFlat(q)).length; }
+    S.step = 0; S.d = null; clearTemp(); tip(); marker(null); refreshHint(); changed();
+  },
+  outToDelta(d, val) { const flat = d.omax[d.axis] - d.omin[d.axis] < 1e-6; return flat ? val * (d.fdir || 1) : d.sign > 0 ? val : -val; },
+  vcb(v) {
+    if (!v.nums || v.nums.length !== 1) return false;
+    if (S.step) { this.apply(this.outToDelta(S.d, v.nums[0])); this.commit(); return true; }
+    const o = S.lastOp; if (!o || o.kind !== 'pp' || !part(o.id)) return false;
+    pushUndo(); S.d = { ...o }; this.apply(this.outToDelta(o, v.nums[0])); S.lastOp = { ...S.d }; S.d = null; changed(); return true;
+  }
+};
+
+TOOLS.move = {
+  key: 'm', name: 'ย้าย / ก๊อปปี้', label: 'ระยะ', draw: true,
+  hint: () => S.step ? '<b>ย้าย</b> คลิกจุดปลายทาง หรือพิมพ์ระยะแล้ว Enter · Ctrl = สลับก๊อปปี้' : '<b>ย้าย</b> เลือกชิ้นงานก่อน (หรือชี้ที่ชิ้น) แล้วคลิกจุดจับ · ก๊อปปี้แล้วพิมพ์ <b>x5</b> = 5 ชุด, <b>/5</b> = แบ่งระยะ 5 ช่วง',
+  move(ev) {
+    clearTemp();
+    if (!S.step) { const t = track(ev); marker(t); if (!S.sel.size) { const h = hoverEnt(ev); if (h) hoverHi(h); } return; }
+    const d = S.d, t = track(ev, { from: d.base }); if (!t.p) return;
+    marker(t); this.apply(t.p.clone().sub(d.base)); tempSeg(d.base, t.p, colorOf(t), true);
+    tip(fmt(d.delta.length()) + ' mm', ev); vcbShow(fmt(d.delta.length()));
+  },
+  down(ev) {
+    if (!S.step) {
+      if (!S.sel.size) { const h = hoverEnt(ev); if (!h) return; S.sel.add(h); }
+      const t = track(ev); if (!t.p) return;
+      pushUndo(); S.opOpen = true;
+      const src = [...S.sel].filter(k => ent(k));
+      S.d = { base: t.p.clone(), src, orig: new Map(src.map(k => [k, JSON.parse(JSON.stringify(ent(k)))])), copies: null, delta: V() };
+      if (S.copyMode) this.setCopy(true);
+      S.step = 1; refreshHint(); rebuild(); return;
+    }
+    this.move(ev); this.commit();
+  },
+  up(ev, dragged) { if (S.step && dragged) { this.move(ev); this.commit(); } },
+  targets() { const d = S.d; return d.copies ? d.copies.map((k, i) => [k, d.src[i]]) : d.src.map(k => [k, k]); },
+  apply(delta) { const d = S.d; d.delta = delta; for (const [k, s] of this.targets()) setShift(ent(k), k[0], d.orig.get(s), delta); rebuild(); },
+  setCopy(on) {
+    const d = S.d; if (!d) return;
+    if (on && !d.copies) { for (const k of d.src) setShift(ent(k), k[0], d.orig.get(k), V()); d.copies = d.src.map(k => cloneEnt(k, V())); }
+    if (!on && d.copies) { for (const k of d.copies) removeEnt(k); d.copies = null; }
+    this.apply(d.delta);
+  },
+  commit() {
+    const d = S.d; S.opOpen = false;
+    if (d.delta.length() < 0.05) { M = JSON.parse(undoStack.pop()); }
+    else {
+      S.lastOp = { kind: 'move', src: d.src, copy: !!d.copies, all: d.copies ? [...d.copies] : null, full: d.delta.clone(), count: 1, div: false, delta: d.delta.clone() };
+      if (d.copies) { S.sel = new Set(d.copies); }
+    }
+    S.step = 0; S.d = null; clearTemp(); tip(); marker(null); refreshHint(); changed();
+  },
+  vcb(v) {
+    if (S.step && v.nums && v.nums.length === 1) { const d = S.d, dir = d.delta.clone(); if (dir.length() < 1e-6) return false; this.apply(dir.normalize().multiplyScalar(v.nums[0])); this.commit(); return true; }
+    const o = S.lastOp; if (!o || o.kind !== 'move') return false;
+    if (o.copy && (v.array || v.div)) {
+      const n = v.array || v.div; if (n < 1 || n > 500) return false;
+      pushUndo(); o.div = !!v.div; o.count = n; relayCopies(o); return true;
+    }
+    if (v.nums && v.nums.length === 1 && o.full.length() > 1e-6) {
+      pushUndo(); const nf = o.full.clone().normalize().multiplyScalar(v.nums[0]);
+      if (o.copy) { o.full = nf; relayCopies(o); }
+      else { const sh = nf.clone().sub(o.delta); for (const k of o.src) { const e = ent(k); if (e) setShift(e, k[0], JSON.parse(JSON.stringify(e)), sh); } o.delta = nf; o.full = nf; changed(); }
+      return true;
+    }
+    return false;
+  }
+};
+function relayCopies(o) {
+  for (const k of o.all || []) removeEnt(k);
+  const step = o.div ? o.full.clone().divideScalar(o.count) : o.full.clone(); o.all = [];
+  for (let i = 1; i <= o.count; i++) for (const k of o.src) if (ent(k)) o.all.push(cloneEnt(k, step.clone().multiplyScalar(i)));
+  S.sel = new Set(o.all); changed();
+  toast(o.div ? `แบ่งระยะเป็น ${o.count} ช่วง` : `ก๊อปปี้ ${o.count} ชุด`);
+}
+function setShift(e, t, src, d) {
+  if (!e || !src) return;
+  const add = (a) => [r1(a[0] + d.x), r1(a[1] + d.y), r1(a[2] + d.z)];
+  if (t === 'p') { e.min = add(src.min); e.max = add(src.max); }
+  else if (t === 'q') e.p = add(src.p);
+  else { e.a = add(src.a); e.b = add(src.b); }
+}
+function cloneEnt(k, d) { const e = JSON.parse(JSON.stringify(ent(k))); e.id = nid(); setShift(e, k[0], ent(k), d); M[TY[k[0]]].push(e); return k[0] + e.id; }
+function removeEnt(k) { const arr = M[TY[k[0]]]; const i = arr.findIndex(e => e.id === +k.slice(1)); if (i >= 0) arr.splice(i, 1); S.sel.delete(k); }
+
+TOOLS.erase = {
+  key: 'e', name: 'ยางลบ', label: 'ความยาว',
+  hint: () => '<b>ยางลบ</b> คลิกสิ่งที่จะลบ หรือกดค้างแล้วลากผ่านหลายชิ้น',
+  move(ev) {
+    clearTemp(); const h = hoverEnt(ev); if (h) hoverHi(h, '#d43a2b');
+    if (S.d && h && !S.d.done.has(h)) { removeEnt(h); S.d.done.add(h); rebuild(); }
+  },
+  down(ev) { const h = hoverEnt(ev); pushUndo(); S.d = { done: new Set() }; if (h) { removeEnt(h); S.d.done.add(h); } clearTemp(); rebuild(); },
+  up() { if (S.d && !S.d.done.size) undoStack.pop(); S.d = null; changed(); }
+};
+
+TOOLS.tape = {
+  key: 't', name: 'ตลับเมตร', label: 'ระยะ', draw: true,
+  hint: () => S.step ? '<b>วัด</b> คลิกจุดที่สอง · หรือพิมพ์ระยะเพื่อวางจุดอ้างอิงตามแนวที่ชี้' : '<b>ตลับเมตร</b> คลิกจุดแรกเพื่อวัดระยะ · หลังวัดพิมพ์ตัวเลข = วางจุดอ้างอิงห่างจากจุดแรกเท่านั้น',
+  move(ev) {
+    clearTemp();
+    if (!S.step) { marker(track(ev)); return; }
+    const t = track(ev, { from: S.d.a }); if (!t.p) return;
+    S.d.b = t.p; marker(t); tempSeg(S.d.a, t.p, colorOf(t), true);
+    const L = S.d.a.distanceTo(t.p); tip(fmt(L) + ' mm', ev); vcbShow(fmt(L));
+  },
+  down(ev) {
+    if (!S.step) { const t = track(ev); if (!t.p) return; S.d = { a: t.p.clone(), b: t.p.clone() }; S.step = 1; refreshHint(); return; }
+    this.move(ev); this.finish();
+  },
+  up(ev, dragged) { if (S.step && dragged) { this.move(ev); this.finish(); } },
+  finish() {
+    const d = S.d, L = d.a.distanceTo(d.b);
+    const dd = d.b.clone().sub(d.a);
+    toast(`ระยะ ${fmt(L)} mm  (X ${fmt(Math.abs(dd.x))} · Y ${fmt(Math.abs(dd.y))} · Z ${fmt(Math.abs(dd.z))})`, 5000);
+    S.lastOp = { kind: 'tape', a: d.a.clone(), b: d.b.clone() }; S.step = 0; S.d = null; clearTemp(); tip(); refreshHint();
+  },
+  vcb(v) {
+    if (!v.nums || v.nums.length !== 1) return false;
+    const o = S.step ? S.d : S.lastOp && S.lastOp.kind === 'tape' ? S.lastOp : null; if (!o) return false;
+    const dir = o.b.clone().sub(o.a); if (dir.length() < 1e-6) return false;
+    pushUndo(); M.gpoints.push({ id: nid(), p: ta(o.a.clone().addScaledVector(dir.normalize(), v.nums[0])) });
+    if (S.step) { S.step = 0; S.d = null; clearTemp(); tip(); }
+    changed(); toast(`วางจุดอ้างอิงห่าง ${fmt(v.nums[0])} mm`); return true;
+  }
+};
+
+TOOLS.dim = {
+  key: 'd', name: 'บอกขนาด', label: 'ความยาว', draw: true,
+  hint: () => ['<b>บอกขนาด</b> คลิกจุดแรก', '<b>บอกขนาด</b> คลิกจุดที่สอง', '<b>บอกขนาด</b> เลื่อนออกไปวางเส้น แล้วคลิก'][S.step],
+  move(ev) {
+    clearTemp();
+    if (S.step === 0) { marker(track(ev)); return; }
+    if (S.step === 1) { const t = track(ev, { from: S.d.a }); if (!t.p) return; S.d.b = t.p; marker(t); tempSeg(S.d.a, t.p, colorOf(t)); tip(fmt(S.d.a.distanceTo(t.p)) + ' mm', ev); return; }
+    marker(null); S.d.off = dimOffset(ev);
+    tempSegs(dimSegs({ a: ta(S.d.a), b: ta(S.d.b), off: ta(S.d.off) }), '#2b4f8a'); tip(fmt(S.d.a.distanceTo(S.d.b)) + ' mm', ev);
+  },
+  down(ev) {
+    if (S.step === 0) { const t = track(ev); if (!t.p) return; S.d = { a: t.p.clone(), b: t.p.clone(), off: V() }; S.step = 1; }
+    else if (S.step === 1) { this.move(ev); if (S.d.a.distanceTo(S.d.b) < 0.5) return; S.step = 2; }
+    else { this.move(ev); pushUndo(); M.dims.push({ id: nid(), a: ta(S.d.a), b: ta(S.d.b), off: ta(S.d.off) }); S.step = 0; S.d = null; clearTemp(); tip(); changed(); }
+    refreshHint();
+  },
+  up(ev, dragged) { if (S.step === 1 && dragged) { this.move(ev); if (S.d.a.distanceTo(S.d.b) >= 0.5) { S.step = 2; refreshHint(); } } }
+};
+function dimOffset(ev) {
+  const a = S.d.a, b = S.d.b, u = b.clone().sub(a).normalize();
+  let cands = [0, 1, 2].filter(i => Math.abs(g(u, i)) < 0.01).map(i => AXV[i]);
+  if (!cands.length) { const f = target.clone().sub(camera.position).normalize(); cands = [u.clone().cross(f).normalize()]; }
+  const mid = a.clone().add(b).multiplyScalar(.5), s0 = scr(mid), mx = ev.x - s0.x, my = ev.y - s0.y;
+  let best = cands[0], bd = -1; const L = Math.max(50, camDist() * 0.1);
+  for (const c of cands) { const s1 = scr(mid.clone().addScaledVector(c, L)); const dx = s1.x - s0.x, dy = s1.y - s0.y, dl = Math.hypot(dx, dy) || 1; const cs = Math.abs((mx * dx + my * dy) / dl); if (cs > bd) { bd = cs; best = c; } }
+  setRay(ev.x, ev.y); const s = lineParam(mid, best);
+  return best.clone().multiplyScalar(s == null ? 0 : Math.round(s));
+}
+
+TOOLS.orbit = { key: 'o', name: 'หมุนกล้อง', label: 'ความยาว', nav: 'orbit', hint: () => '<b>หมุนกล้อง</b> ลากเพื่อหมุนรอบจุดที่ชี้ · เมาส์: กดลูกกลิ้งค้างลากได้ทุกเวลา' };
+TOOLS.pan = { key: 'h', name: 'เลื่อนจอ', label: 'ความยาว', nav: 'pan', hint: () => '<b>เลื่อนจอ</b> ลากเพื่อเลื่อน · เมาส์: Shift + กดลูกกลิ้งค้าง · ทัช: ลากสองนิ้ว' };
+
+const TOOL_ORDER = ['select', 'line', 'rect', 'push', 'move', 'erase', '|', 'tape', 'dim', '|', 'orbit', 'pan'];
+const KEYS = {}; for (const id in TOOLS) KEYS[TOOLS[id].key] = id;
+
+function hoverEnt(ev) {
+  const sn = findSnap(ev.x, ev.y);
+  if (sn.ref && (sn.kind === 'edge' || POINTK.has(sn.kind))) return sn.ref;
+  if (sn.fh) return 'p' + sn.fh.id;
+  return null;
+}
+function boxSelect(x0, y0, x1, y1, add) {
+  const lx = Math.min(x0, x1), hx = Math.max(x0, x1), ly = Math.min(y0, y1), hy = Math.max(y0, y1), win = x1 > x0;
+  const inside = v => { const s = scr(v); return s.z < 1 && s.x >= lx && s.x <= hx && s.y >= ly && s.y <= hy; };
+  const test = pts => win ? pts.every(inside) : pts.some(inside);
+  if (!add) S.sel.clear();
+  for (const p of M.parts) if (test(boxCorners(p))) S.sel.add('p' + p.id);
+  for (const [arr, t] of [[M.lines, 'l'], [M.guides, 'g'], [M.dims, 'd']]) for (const e of arr) if (test([fa(e.a), fa(e.b)])) S.sel.add(t + e.id);
+  for (const q of M.gpoints) if (test([fa(q.p)])) S.sel.add('q' + q.id);
+}
+function cancelTool() {
+  if (S.opOpen) { M = JSON.parse(undoStack.pop()); S.opOpen = false; }
+  S.step = 0; S.d = null; clearTemp(); tip(); marker(null); $('band').style.display = 'none'; rebuild(); refreshHint();
+}
+function setTool(id) {
+  if (!TOOLS[id]) return;
+  cancelTool(); S.tool = id; S.lockAxis = null; vcbClear();
+  document.querySelectorAll('.tb').forEach(b => b.classList.toggle('on', b.dataset.tool === id));
+  const t = TOOLS[id];
+  vp.className = t.nav ? 'c-' + t.nav : t.draw ? 'c-draw' : '';
+  $('vcbLbl').textContent = t.label; $('copyChip').style.display = id === 'move' ? '' : 'none';
+  updateLocks(); refreshHint();
+}
+function refreshHint() { $('hint').innerHTML = TOOLS[S.tool].hint(); }
+
+/* ---------- 7. COMMANDS: แบ่งครึ่ง / แบ่ง N ส่วน / เส้นกลาง ---------- */
+function addGuide(a, b) { M.guides.push({ id: nid(), a: ta(a), b: ta(b) }); }
+function divideSeg(a, b, n) {
+  pushUndo(); for (let k = 1; k < n; k++) M.gpoints.push({ id: nid(), p: ta(a.clone().lerp(b, k / n)) });
+  changed(); toast(n === 2 ? 'วางจุดกึ่งกลางแล้ว' : `แบ่งเส้นเป็น ${n} ส่วนแล้ว`);
+}
+function divideFace(fr, along, n, noUndo) { // along = แกนที่ถูกแบ่ง (fr.u หรือ fr.v)
+  if (!noUndo) pushUndo();
+  const other = along === fr.u ? fr.v : fr.u, lo = along === fr.u ? fr.u0 : fr.v0, hi = along === fr.u ? fr.u1 : fr.v1;
+  const o0 = other === fr.u ? fr.u0 : fr.v0, o1 = other === fr.u ? fr.u1 : fr.v1;
+  for (let k = 1; k < n; k++) { const pos = lo + (hi - lo) * k / n; addGuide(pt3(fr.a, fr.c, along, pos, other, o0), pt3(fr.a, fr.c, along, pos, other, o1)); }
+  if (!noUndo) { changed(); toast(`แบ่งหน้าเป็น ${n} ส่วนแล้ว`); }
+}
+function halveFace(fr) {
+  pushUndo(); divideFace(fr, fr.u, 2, true); divideFace(fr, fr.v, 2, true);
+  M.gpoints.push({ id: nid(), p: ta(pt3(fr.a, fr.c, fr.u, (fr.u0 + fr.u1) / 2, fr.v, (fr.v0 + fr.v1) / 2)) });
+  changed(); toast('ลากเส้นกลางหน้าแล้ว');
+}
+function centerLines(p) {
+  pushUndo(); const c = fa(p.min).add(fa(p.max)).multiplyScalar(.5);
+  for (let i = 0; i < 3; i++) { if (p.max[i] - p.min[i] < 1e-6) continue; const a = c.clone(), b = c.clone(); a.setComponent(i, p.min[i]); b.setComponent(i, p.max[i]); addGuide(a, b); }
+  M.gpoints.push({ id: nid(), p: ta(c) }); changed(); toast('สร้างเส้นแกนกลางชิ้นงานแล้ว');
+}
+function deleteSel() { if (!S.sel.size) return; pushUndo(); for (const k of [...S.sel]) removeEnt(k); S.sel.clear(); changed(); }
+function selectAll() { S.sel.clear(); for (const t in TY) for (const e of M[TY[t]]) S.sel.add(t + e.id); changed(false); }
+
+/* ---------- 8. UI ---------- */
+function buildToolbar() {
+  $('tools').innerHTML = TOOL_ORDER.map(id => id === '|' ? '<div class="tsep"></div>' :
+    `<button class="tb" data-tool="${id}" title="${TOOLS[id].name} (${TOOLS[id].kl || TOOLS[id].key.toUpperCase()})" aria-label="${TOOLS[id].name}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">${ICON[id]}</svg><i>${id === 'select' ? '␣' : TOOLS[id].key.toUpperCase()}</i></button>`).join('');
+  $('tools').addEventListener('click', e => { const b = e.target.closest('.tb'); if (b) setTool(b.dataset.tool); });
+}
+function updateLocks() { document.querySelectorAll('.lk[data-ax]').forEach(b => b.classList.toggle('on', +b.dataset.ax === S.lockAxis)); $('copyChip').classList.toggle('on', S.copyMode); }
+function toggleCopy() { S.copyMode = !S.copyMode; updateLocks(); if (S.tool === 'move' && S.step) TOOLS.move.setCopy(S.copyMode); }
+
+function sizeOf(p) { return [0, 1, 2].map(i => r1(p.max[i] - p.min[i])); }
+function renderPanel() {
+  const sec = $('selSec'), keys = [...S.sel].filter(k => ent(k));
+  const parts = keys.filter(k => k[0] === 'p').map(ent);
+  if (keys.length === 1 && parts.length === 1) {
+    const p = parts[0], s = sizeOf(p);
+    sec.innerHTML = `<h2>ชิ้นงานที่เลือก</h2><div class="frm">
+      <label for="iName">ชื่อ</label><input id="iName" class="tl" value="${esc(p.name || '')}" placeholder="เช่น ขาโต๊ะ">
+      <label for="iS0" class="ax0">กว้าง X</label><input id="iS0" inputmode="decimal" value="${fmt(s[0])}">
+      <label for="iS1" class="ax1">ลึก Y</label><input id="iS1" inputmode="decimal" value="${fmt(s[1])}">
+      <label for="iS2" class="ax2">สูง Z</label><input id="iS2" inputmode="decimal" value="${fmt(s[2])}">
+      <label for="iP0">ตำแหน่ง X</label><input id="iP0" inputmode="decimal" value="${fmt(p.min[0])}">
+      <label for="iP1">ตำแหน่ง Y</label><input id="iP1" inputmode="decimal" value="${fmt(p.min[1])}">
+      <label for="iP2">ตำแหน่ง Z</label><input id="iP2" inputmode="decimal" value="${fmt(p.min[2])}">
+    </div><div class="row"><button class="btn" id="bCen">เส้นแกนกลาง</button><button class="btn" id="bDel">ลบ</button></div>`;
+    $('iName').onchange = e => { pushUndo(); p.name = e.target.value.trim(); changed(); };
+    for (let i = 0; i < 3; i++) {
+      $('iS' + i).onchange = e => { const v = parseFloat(e.target.value); if (!(v >= 0)) return renderPanel(); pushUndo(); p.max[i] = r1(p.min[i] + v); changed(); };
+      $('iP' + i).onchange = e => { const v = parseFloat(e.target.value); if (isNaN(v)) return renderPanel(); pushUndo(); const sz = p.max[i] - p.min[i]; p.min[i] = r1(v); p.max[i] = r1(v + sz); changed(); };
+    }
+    $('bCen').onclick = () => centerLines(p); $('bDel').onclick = deleteSel;
+  } else if (keys.length) {
+    const b = new THREE.Box3(); for (const p of parts) { b.expandByPoint(fa(p.min)); b.expandByPoint(fa(p.max)); }
+    const s = b.isEmpty() ? null : b.getSize(V());
+    sec.innerHTML = `<h2>เลือกอยู่ ${keys.length} รายการ</h2>${s ? `<div class="muted">ขนาดรวม ${fmt(s.x)} × ${fmt(s.y)} × ${fmt(s.z)} mm</div>` : ''}<div class="row"><button class="btn" id="bDel">ลบที่เลือก</button></div>`;
+    $('bDel').onclick = deleteSel;
+  } else sec.innerHTML = `<h2>ชิ้นงาน</h2><div class="muted">ใช้เครื่องมือเลือก (Space) คลิกชิ้นงาน เพื่อดูและแก้ขนาดเป็นตัวเลข</div>`;
+  renderCut();
+}
+function cutList() {
+  const rows = new Map();
+  for (const p of M.parts) {
+    const s = sizeOf(p); if (s.some(v => v <= 0)) continue;
+    const d = [...s].sort((a, b) => a - b), k = d.join('x');
+    const r = rows.get(k) || { t: d[0], w: d[1], l: d[2], n: 0, names: new Set() };
+    r.n++; r.names.add(p.name || 'ชิ้น #' + p.id); rows.set(k, r);
+  }
+  return [...rows.values()].sort((a, b) => b.l - a.l || b.w - a.w);
+}
+const FT3 = 304.8 ** 3;
+function cutTotals(rows) { const n = rows.reduce((s, r) => s + r.n, 0), vol = rows.reduce((s, r) => s + r.t * r.w * r.l * r.n, 0); return { n, m3: vol / 1e9, ft3: vol / FT3 }; }
+function renderCut() {
+  const rows = cutList(), t = cutTotals(rows);
+  $('cutSec').innerHTML = `<h2>รายการตัดไม้ <small>หนา × กว้าง × ยาว</small></h2>` + (rows.length ?
+    `<table class="cut"><thead><tr><th>ชื่อ</th><th>หนา</th><th>กว้าง</th><th>ยาว</th><th>จำนวน</th></tr></thead><tbody>${rows.map(r =>
+      `<tr><td>${esc([...r.names].join(', '))}</td><td>${fmt(r.t)}</td><td>${fmt(r.w)}</td><td>${fmt(r.l)}</td><td>${r.n}</td></tr>`).join('')}</tbody></table>
+     <div class="tot">รวม <b>${t.n}</b> ชิ้น · เนื้อไม้ ${t.m3.toFixed(4)} ลบ.ม. ≈ <b>${t.ft3.toFixed(2)}</b> ลบ.ฟ.</div>
+     <div class="row"><button class="btn" id="bCutCopy">คัดลอกข้อความ</button><button class="btn" id="bCutCsv">ดาวน์โหลด CSV</button></div>` :
+    `<div class="muted">ยังไม่มีชิ้นไม้ วาดสี่เหลี่ยม (R) แล้วดึงขึ้น (P) ชิ้นที่มีความหนาจะขึ้นในรายการนี้</div>`);
+  if (!rows.length) return;
+  $('bCutCopy').onclick = async () => { const txt = rows.map(r => `${[...r.names].join(', ')}\t${fmt(r.t)} × ${fmt(r.w)} × ${fmt(r.l)} mm\t${r.n} ชิ้น`).join('\n') + `\nรวม ${t.n} ชิ้น ≈ ${t.ft3.toFixed(2)} ลบ.ฟ.`; try { await navigator.clipboard.writeText(txt); toast('คัดลอกแล้ว'); } catch (e) { showText('รายการตัดไม้', txt); } };
+  $('bCutCsv').onclick = () => { const csv = '﻿ชื่อ,หนา(mm),กว้าง(mm),ยาว(mm),จำนวน\n' + rows.map(r => `"${[...r.names].join(', ').replace(/"/g, '""')}",${r.t},${r.w},${r.l},${r.n}`).join('\n'); saveFile(fileBase() + '-cutlist.csv', csv); };
+}
+
+// หน้าต่างในหน้า (แทน alert/prompt ที่ใช้ไม่ได้ในกรอบ)
+function openModal(html, small) { $('mbox').className = 'mbox' + (small ? ' sm' : ''); $('mbox').innerHTML = html; $('modal').classList.add('open'); }
+function closeModal() { $('modal').classList.remove('open'); $('mbox').innerHTML = ''; }
+$('modal').addEventListener('pointerdown', e => { if (e.target.id === 'modal') closeModal(); });
+function askNumber(title, def) {
+  return new Promise(res => {
+    openModal(`<h3>${esc(title)}</h3><div class="row" id="qn">${[2, 3, 4, 5, 6, 8].map(n => `<button class="btn" data-n="${n}">${n}</button>`).join('')}</div>
+      <div class="frm" style="margin-top:12px"><label for="askN">จำนวนส่วน</label><input id="askN" inputmode="numeric" value="${def}"></div>
+      <div class="row" style="justify-content:flex-end"><button class="btn" id="askC">ยกเลิก</button><button class="btn pri" id="askO">ตกลง</button></div>`, true);
+    const done = v => { closeModal(); res(v); };
+    $('qn').onclick = e => { const b = e.target.closest('[data-n]'); if (b) done(+b.dataset.n); };
+    $('askC').onclick = () => done(null);
+    $('askO').onclick = () => { const v = parseInt($('askN').value, 10); done(v >= 2 && v <= 200 ? v : null); };
+    $('askN').onkeydown = e => { if (e.key === 'Enter') $('askO').click(); };
+    setTimeout(() => $('askN').select(), 30);
+  });
+}
+function askText(title, def) {
+  return new Promise(res => {
+    openModal(`<h3>${esc(title)}</h3><div class="frm"><label for="askT">ชื่อ</label><input id="askT" value="${esc(def)}"></div>
+      <div class="row" style="justify-content:flex-end"><button class="btn" id="askC">ยกเลิก</button><button class="btn pri" id="askO">ตกลง</button></div>`, true);
+    $('askC').onclick = () => { closeModal(); res(null); };
+    $('askO').onclick = () => { const v = $('askT').value.trim(); closeModal(); res(v); };
+    $('askT').onkeydown = e => { if (e.key === 'Enter') $('askO').click(); };
+    setTimeout(() => $('askT').select(), 30);
+  });
+}
+function showText(title, txt) {
+  openModal(`<h3>${esc(title)}</h3><p class="muted">คัดลอกข้อความด้านล่างไปเก็บไว้</p><textarea id="txtOut" style="width:100%;height:260px;font:13px/1.4 monospace;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:8px" readonly></textarea><div class="row" style="justify-content:flex-end"><button class="btn pri" id="txtC">ปิด</button></div>`);
+  $('txtOut').value = txt; $('txtC').onclick = closeModal;
+}
+function showHelp() {
+  const K = [['Space', 'เลือก'], ['L', 'เส้นตรง'], ['R', 'สี่เหลี่ยม'], ['P', 'ดึงเป็น 3 มิติ'], ['M', 'ย้าย (Ctrl = ก๊อปปี้)'], ['E', 'ยางลบ'], ['T', 'ตลับเมตร'], ['D', 'บอกขนาด'], ['O', 'หมุนกล้อง'], ['H', 'เลื่อนจอ'],
+    ['Shift+Z', 'ดูทั้งหมด'], ['Alt+1 / 2 / 3 / 4', 'มุมบน / หน้า / ข้าง / 3 มิติ'], ['→ ← ↑', 'ล็อกแกนแดง / เขียว / น้ำเงิน'], ['Shift ค้าง', 'ล็อกแกนที่กำลังชี้'], ['Ctrl+Z / Ctrl+Y', 'ย้อนกลับ / ทำซ้ำ'], ['Delete', 'ลบที่เลือก'], ['Ctrl+A', 'เลือกทั้งหมด'], ['Esc', 'ยกเลิก'], ['Ctrl+S / Ctrl+O', 'บันทึก / เปิดไฟล์'], ['Ctrl+P', 'พิมพ์ / PDF'],
+    ['ลูกกลิ้งกดค้างลาก', 'หมุนกล้อง'], ['Shift + ลูกกลิ้งกดลาก', 'เลื่อนจอ'], ['หมุนลูกกลิ้ง', 'ซูมตรงเมาส์'], ['คลิกขวา', 'เมนู แบ่งครึ่ง / แบ่ง N ส่วน'], ['ทัช: สองนิ้ว', 'ลาก = เลื่อน, หนีบ = ซูม'], ['ทัช: กดค้าง', 'เมนู แบ่งครึ่ง'],
+    ['พิมพ์ 1200,600', 'สี่เหลี่ยมขนาด 1200×600'], ['พิมพ์ x5 หลังก๊อปปี้', 'ก๊อปปี้ 5 ชุด'], ['พิมพ์ /5 หลังก๊อปปี้', 'แบ่งระยะ 5 ช่วง']];
+  openModal(`<h3>คีย์ลัดและการใช้งาน</h3><div class="keys">${K.map(([k, v]) => `<div><kbd>${esc(k)}</kbd><span>${esc(v)}</span></div>`).join('')}</div>
+    <p class="muted">จุดดูด: <span style="color:#1f9d3a">●</span> ปลายเส้น <span style="color:#06a6c4">●</span> จุดกึ่งกลาง <span style="color:#8a44d6">■</span> กึ่งกลางหน้า <span style="color:#c46a06">●</span> จุดแบ่ง <span style="color:#d43a2b">■</span> บนเส้น <span style="color:#2f7de1">◆</span> บนหน้า</p>
+    <div class="row" style="justify-content:flex-end"><button class="btn pri" id="hC">ปิด</button></div>`);
+  $('hC').onclick = closeModal;
+}
+
+// เมนูคลิกขวา / กดค้าง
+function openMenu(x, y) {
+  const sn = findSnap(x, y), items = [];
+  let seg = null;
+  if (sn.kind === 'edge' && !sn.noSnap) seg = [sn.a, sn.b];
+  else if (sn.ref && 'lg'.includes(sn.ref[0])) { const e = ent(sn.ref); seg = [fa(e.a), fa(e.b)]; }
+  if (seg) { items.push(['แบ่งครึ่งเส้นนี้', () => divideSeg(seg[0], seg[1], 2)]); items.push(['แบ่งเส้นนี้เป็น N ส่วน…', async () => { const n = await askNumber('แบ่งเส้นเป็นกี่ส่วน', 3); if (n) divideSeg(seg[0], seg[1], n); }]); }
+  if (sn.fh) {
+    const fr = faceRect(sn.fh), p = part(sn.fh.id), lu = fr.u1 - fr.u0, lv = fr.v1 - fr.v0;
+    const longA = lu >= lv ? fr.u : fr.v, shortA = lu >= lv ? fr.v : fr.u;
+    if (items.length) items.push(['-']);
+    items.push(['เส้นกลางหน้านี้ (แบ่งครึ่ง)', () => halveFace(fr)]);
+    items.push(['แบ่งหน้านี้ตามยาว N ส่วน…', async () => { const n = await askNumber('แบ่งตามด้านยาวเป็นกี่ส่วน', 3); if (n) divideFace(fr, longA, n); }]);
+    items.push(['แบ่งหน้านี้ตามกว้าง N ส่วน…', async () => { const n = await askNumber('แบ่งตามด้านกว้างเป็นกี่ส่วน', 2); if (n) divideFace(fr, shortA, n); }]);
+    items.push(['เส้นแกนกลางชิ้นงาน (3 แกน)', () => centerLines(p)]);
+    items.push(['-']);
+    items.push(['ตั้งชื่อชิ้นงาน…', async () => { const v = await askText('ตั้งชื่อชิ้นงาน', p.name || ''); if (v != null) { pushUndo(); p.name = v; changed(); } }]);
+    items.push(['เลือกชิ้นนี้', () => { S.sel.clear(); S.sel.add('p' + p.id); changed(false); }]);
+    items.push(['ลบชิ้นนี้', () => { pushUndo(); removeEnt('p' + p.id); changed(); }]);
+  } else if (sn.ref && 'lgqd'.includes(sn.ref[0])) { items.push(['ลบ', () => { pushUndo(); removeEnt(sn.ref); changed(); }]); }
+  if (items.length) items.push(['-']);
+  if (S.sel.size) items.push(['ลบที่เลือก', deleteSel]);
+  items.push(['ซูมดูทั้งหมด', () => zoomExtents()]);
+  if (M.guides.length || M.gpoints.length) items.push(['ลบเส้นไกด์และจุดแบ่งทั้งหมด', () => { pushUndo(); M.guides = []; M.gpoints = []; changed(); }]);
+  const m = $('menu'), r = vp.getBoundingClientRect();
+  m.innerHTML = items.map((it, i) => it[0] === '-' ? '<hr>' : `<button data-i="${i}">${esc(it[0])}</button>`).join('');
+  m.style.display = 'block';
+  m.style.left = Math.min(r.left + x, innerWidth - m.offsetWidth - 8) + 'px';
+  m.style.top = Math.min(r.top + y, innerHeight - m.offsetHeight - 8) + 'px';
+  m.onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; closeMenu(); items[+b.dataset.i][1](); };
+}
+function closeMenu() { $('menu').style.display = 'none'; }
+addEventListener('pointerdown', e => { if (!e.target.closest('#menu')) closeMenu(); }, true);
+
+/* ---------- 9. INPUT ---------- */
+const vcbIn = $('vcb');
+let vcbBuf = '';
+function vcbShow(txt) { if (!vcbBuf && document.activeElement !== vcbIn) vcbIn.value = txt; }
+function vcbClear() { vcbBuf = ''; vcbIn.value = ''; vcbIn.classList.remove('typing'); }
+function vcbType(ch) { vcbBuf += ch; vcbIn.value = vcbBuf; vcbIn.classList.add('typing'); }
+function parseVCB(s) {
+  s = s.trim().replace(/\s*mm$/i, ''); if (!s) return null;
+  let m = s.match(/^[x*]\s*(\d+)$/i) || s.match(/^(\d+)\s*[x*]$/i); if (m) return { array: +m[1] };
+  m = s.match(/^\/\s*(\d+)$/); if (m) return { div: +m[1] };
+  const nums = s.split(/[,;\s]+/).filter(Boolean).map(Number);
+  return nums.some(n => isNaN(n)) ? null : { nums };
+}
+function applyVCB() {
+  const s = document.activeElement === vcbIn ? vcbIn.value : vcbBuf;
+  const v = parseVCB(s), t = TOOLS[S.tool];
+  vcbClear(); vcbIn.blur();
+  if (!v) return;
+  if (!t.vcb || !t.vcb(v)) toast('เครื่องมือนี้ยังรับค่านี้ไม่ได้ ลองเริ่มวาดก่อนแล้วพิมพ์ตัวเลข');
+}
+vcbIn.addEventListener('focus', () => { vcbBuf = ''; setTimeout(() => vcbIn.select(), 0); });
+vcbIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); applyVCB(); } else if (e.key === 'Escape') { vcbClear(); vcbIn.blur(); } e.stopPropagation(); });
+
+function evOf(e) { const r = vp.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey }; }
+const ptrs = new Map();
+let nav = null, gesture = null, deferred = null, press = null, ignorePtr = new Set();
+function startNav(mode, ev, id) {
+  setRay(ev.x, ev.y); const fh = pickFace();
+  nav = { mode, x: ev.x, y: ev.y, id, pivot: fh ? fh.point : target.clone() };
+}
+function toolDown(ev) { const t = TOOLS[S.tool]; if (t.nav) return; press = { x: ev.x, y: ev.y, dragged: false }; if (t.move) t.move(ev); if (t.down) t.down(ev); }
+vp.addEventListener('pointerdown', e => {
+  closeMenu();
+  try { vp.setPointerCapture(e.pointerId); } catch (_) { }
+  const ev = evOf(e); lastPtrTouch = e.pointerType !== 'mouse';
+  ptrs.set(e.pointerId, ev);
+  if (e.pointerType === 'touch') {
+    if (ptrs.size >= 2) {
+      if (deferred) { clearTimeout(deferred.timer); deferred = null; }
+      nav = null; const [a, b] = [...ptrs.values()];
+      gesture = { cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) || 1 };
+      for (const id of ptrs.keys()) ignorePtr.add(id);
+      return;
+    }
+    deferred = { id: e.pointerId, ev, timer: setTimeout(() => { if (deferred) { const d = deferred; deferred = null; ignorePtr.add(d.id); openMenu(d.ev.x, d.ev.y); } }, 550) };
+    return;
+  }
+  if (e.button === 1 || (e.button === 0 && TOOLS[S.tool].nav)) { e.preventDefault(); startNav(e.button === 1 ? (e.shiftKey ? 'pan' : 'orbit') : TOOLS[S.tool].nav, ev, e.pointerId); return; }
+  if (e.button !== 0) return;
+  toolDown(ev);
+});
+vp.addEventListener('pointermove', e => {
+  const ev = evOf(e);
+  if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, ev);
+  if (gesture) {
+    if (ptrs.size < 2) return;
+    const [a, b] = [...ptrs.values()], cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2, d = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+    pan(cx - gesture.cx, cy - gesture.cy, target.clone()); zoomAt(cx, cy, gesture.d / d);
+    gesture = { cx, cy, d }; return;
+  }
+  if (nav && nav.id === e.pointerId) { const dx = ev.x - nav.x, dy = ev.y - nav.y; nav.x = ev.x; nav.y = ev.y; nav.mode === 'orbit' ? orbit(dx, dy, nav.pivot) : pan(dx, dy, nav.pivot); return; }
+  if (ignorePtr.has(e.pointerId)) return;
+  if (deferred && deferred.id === e.pointerId) {
+    if (Math.hypot(ev.x - deferred.ev.x, ev.y - deferred.ev.y) < 9) return;
+    clearTimeout(deferred.timer); const d = deferred; deferred = null;
+    if (TOOLS[S.tool].nav) { startNav(TOOLS[S.tool].nav, d.ev, e.pointerId); return; }
+    toolDown(d.ev);
+  }
+  if (e.pointerType === 'touch' && !press) return;
+  lastPtrTouch = e.pointerType !== 'mouse';
+  if (press && Math.hypot(ev.x - press.x, ev.y - press.y) > 8) press.dragged = true;
+  const t = TOOLS[S.tool]; if (t.move) t.move(ev);
+});
+function endPtr(e) {
+  const ev = evOf(e); ptrs.delete(e.pointerId);
+  if (gesture) { if (ptrs.size < 2) gesture = null; ignorePtr.delete(e.pointerId); return; }
+  if (ignorePtr.has(e.pointerId)) { ignorePtr.delete(e.pointerId); return; }
+  if (nav && nav.id === e.pointerId) { nav = null; return; }
+  if (deferred && deferred.id === e.pointerId) { clearTimeout(deferred.timer); deferred = null; if (TOOLS[S.tool].nav) return; toolDown(ev); const t = TOOLS[S.tool]; if (t.up) t.up(ev, false); press = null; return; }
+  if (!press) return;
+  const t = TOOLS[S.tool], dr = press.dragged; press = null;
+  if (t.up) t.up(ev, dr);
+  if (e.pointerType === 'touch') { $('mk').style.display = $('mkt').style.display = 'none'; }
+}
+vp.addEventListener('pointerup', endPtr);
+vp.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); gesture = null; nav = null; press = null; if (deferred) { clearTimeout(deferred.timer); deferred = null; } ignorePtr.delete(e.pointerId); });
+vp.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !press) { marker(null); if (!S.step) clearTemp(); } });
+vp.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });
+vp.addEventListener('wheel', e => { e.preventDefault(); const ev = evOf(e); const dy = e.deltaMode === 1 ? e.deltaY * 30 : e.deltaY; zoomAt(ev.x, ev.y, Math.exp(Math.max(-2, Math.min(2, dy * 0.0013)))); }, { passive: false });
+vp.addEventListener('contextmenu', e => { e.preventDefault(); const ev = evOf(e); openMenu(ev.x, ev.y); });
+vp.addEventListener('dblclick', e => { if (S.tool !== 'push' || S.step) return; const o = S.lastOp; if (!o || o.kind !== 'pp') return; const ev = evOf(e); setRay(ev.x, ev.y); const fh = pickFace(); if (!fh) return; // ดับเบิลคลิก = ดึงระยะเดิมซ้ำ
+  const p = part(fh.id); pushUndo(); S.d = { id: fh.id, axis: fh.axis, sign: fh.sign, hit: fh.point, omin: [...p.min], omax: [...p.max], fdir: fh.sign, out: 0 };
+  TOOLS.push.apply(TOOLS.push.outToDelta(S.d, o.out)); S.lastOp = { kind: 'pp', ...S.d }; S.d = null; changed(); });
+
+addEventListener('keydown', e => {
+  const tg = e.target;
+  if (tg !== vcbIn && tg.matches && tg.matches('input,textarea,select')) return;
+  if ($('modal').classList.contains('open')) { if (e.key === 'Escape') closeModal(); return; }
+  const k = e.key, lk = k.length === 1 ? k.toLowerCase() : k;
+  if (k === 'Control' || k === 'Meta') { if (S.tool === 'move' && !e.repeat) toggleCopy(); return; }
+  if (e.ctrlKey || e.metaKey) {
+    const map = { z: () => e.shiftKey ? redo() : undo(), y: redo, s: saveModel, o: () => $('fileIn').click(), p: openPrint, a: selectAll };
+    if (map[lk]) { e.preventDefault(); map[lk](); }
+    return;
+  }
+  if (e.altKey && /^Digit[1-4]$/.test(e.code)) { e.preventDefault(); setView(['top', 'front', 'side', 'iso'][+e.code.slice(5) - 1]); return; }
+  if (/^[0-9.,\-x*\/]$/i.test(k)) { e.preventDefault(); vcbType(k); return; }
+  if (k === 'Backspace') { e.preventDefault(); if (vcbBuf) { vcbBuf = vcbBuf.slice(0, -1); vcbIn.value = vcbBuf; } else deleteSel(); return; }
+  if (k === 'Delete') { deleteSel(); return; }
+  if (k === 'Enter') { if (vcbBuf) applyVCB(); return; }
+  if (k === 'Escape') { if (vcbBuf) vcbClear(); else if (S.step || S.d) cancelTool(); else { if (S.tool !== 'select') setTool('select'); else { S.sel.clear(); changed(false); } } return; }
+  if (k === 'Shift') { if (S.lastInferAxis != null && S.step && S.lockAxis == null) S.shiftAxis = S.lastInferAxis; return; }
+  if (k.startsWith('Arrow')) { e.preventDefault(); const ax = { ArrowRight: 0, ArrowLeft: 1, ArrowUp: 2 }[k]; S.lockAxis = ax === undefined || S.lockAxis === ax ? null : ax; updateLocks(); return; }
+  if (e.shiftKey && lk === 'z') { zoomExtents(); return; }
+  if (KEYS[lk]) { e.preventDefault(); setTool(KEYS[lk]); }
+});
+addEventListener('keyup', e => { if (e.key === 'Shift') S.shiftAxis = null; });
+document.querySelectorAll('.lk[data-ax]').forEach(b => b.onclick = () => { const ax = +b.dataset.ax; S.lockAxis = S.lockAxis === ax ? null : ax; updateLocks(); });
+$('copyChip').onclick = toggleCopy;
+$('viewBar').onclick = e => { const b = e.target.closest('[data-view]'); if (b) setView(b.dataset.view); };
+$('bUndo').onclick = undo; $('bRedo').onclick = redo; $('bHelp').onclick = showHelp;
+$('panelBtn').onclick = () => $('side').classList.toggle('open');
+$('fname').addEventListener('change', scheduleSave);
+
+/* ---------- 10. PRINT / PDF ---------- */
+const PV = {
+  top: { name: 'มุมบน', u: 0, v: 1, n: 2, depth: p => p.max[2] },
+  front: { name: 'มุมหน้า', u: 0, v: 2, n: 1, depth: p => -p.min[1] },
+  side: { name: 'มุมข้าง (ขวา)', u: 1, v: 2, n: 0, depth: p => p.max[0] }
+};
+const SCALES = [1, 2, 5, 10, 20, 25, 50, 100, 200, 500, 1000];
+let PO_ = { paper: 'a4', orient: 'land', scale: 'fit', views: { top: true, front: true, side: true, iso: true }, cut: true, dims: true, auto: true, guides: false };
+try { Object.assign(PO_, JSON.parse(localStorage.getItem(CFG.storeKey + '.print') || '{}')); } catch (e) { }
+function sheetWH() { const A = PO_.paper === 'a3' ? [297, 420] : [210, 297]; return PO_.orient === 'land' ? [A[1], A[0]] : A; }
+function viewBounds(v) {
+  let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
+  const ex = a => { u0 = Math.min(u0, a[v.u]); u1 = Math.max(u1, a[v.u]); v0 = Math.min(v0, a[v.v]); v1 = Math.max(v1, a[v.v]); };
+  for (const p of M.parts) { ex(p.min); ex(p.max); }
+  for (const l of M.lines) { ex(l.a); ex(l.b); }
+  if (PO_.dims) for (const d of M.dims) { const o = fa(d.off); ex(ta(fa(d.a).add(o))); ex(ta(fa(d.b).add(o))); }
+  if (u0 > u1) { u0 = 0; u1 = 1000; v0 = 0; v1 = 1000; }
+  return { u0, u1, v0, v1 };
+}
+function cellsFor(Wp, Hp, n) {
+  const m = 10, x0 = m, y0 = m, w = Wp - 2 * m, h = Hp - 2 * m - 18;
+  if (n === 1) return [{ x: x0, y: y0, w, h }];
+  if (n === 2) return Wp >= Hp ? [{ x: x0, y: y0, w: w / 2, h }, { x: x0 + w / 2, y: y0, w: w / 2, h }] : [{ x: x0, y: y0, w, h: h / 2 }, { x: x0, y: y0 + h / 2, w, h: h / 2 }];
+  return [0, 1, 2, 3].map(i => ({ x: x0 + (i % 2) * w / 2, y: y0 + Math.floor(i / 2) * h / 2, w: w / 2, h: h / 2 }));
+}
+function printLayout() {
+  const [Wp, Hp] = sheetWH();
+  let list = ['top', 'front', 'side', 'iso'].filter(k => PO_.views[k]);
+  if (list.length === 4) list = ['top', 'iso', 'front', 'side']; // บนอยู่เหนือหน้า ข้างอยู่ขวาของหน้า
+  const cells = cellsFor(Wp, Hp, Math.max(1, list.length)), pad = 14;
+  let need = 0;
+  list.forEach((k, i) => { if (k === 'iso') return; const b = viewBounds(PV[k]), c = cells[i]; need = Math.max(need, (b.u1 - b.u0) / (c.w - 2 * pad), (b.v1 - b.v0) / (c.h - 2 * pad - 6)); });
+  let den = PO_.scale === 'fit' ? (SCALES.find(s => s >= need) || Math.ceil(need / 100) * 100) : +PO_.scale;
+  return { Wp, Hp, list, cells, den, pad, over: PO_.scale !== 'fit' && need > den };
+}
+function captureIso() {
+  return new Promise(res => {
+    const bg = scene.background, P = camera.position.clone(), T = target.clone();
+    gHelp.visible = false; scene.background = new THREE.Color('#ffffff'); clearTemp();
+    zoomExtents(VIEWDIR.iso); renderer.render(scene, camera);
+    const url = cv.toDataURL('image/png');
+    gHelp.visible = true; scene.background = bg; camera.position.copy(P); target.copy(T); applyCam();
+    const img = new Image(); img.onload = () => res(img); img.onerror = () => res(null); img.src = url;
+  });
+}
+function drawDimLine(ctx, A, B, txt, off, sz) { // A,B ในหน่วยกระดาษ, off เวกเตอร์เลื่อน
+  const ox = off[0], oy = off[1], A2 = [A[0] + ox, A[1] + oy], B2 = [B[0] + ox, B[1] + oy], ol = Math.hypot(ox, oy) || 1, ex = [ox / ol * 1.5, oy / ol * 1.5];
+  ctx.beginPath(); ctx.moveTo(A[0] + ox / ol * 1, A[1] + oy / ol * 1); ctx.lineTo(A2[0] + ex[0], A2[1] + ex[1]); ctx.moveTo(B[0] + ox / ol * 1, B[1] + oy / ol * 1); ctx.lineTo(B2[0] + ex[0], B2[1] + ex[1]);
+  ctx.moveTo(A2[0], A2[1]); ctx.lineTo(B2[0], B2[1]); ctx.stroke();
+  const ux = B2[0] - A2[0], uy = B2[1] - A2[1], ul = Math.hypot(ux, uy) || 1, t = [(ux / ul + ox / ol) * 1.1, (uy / ul + oy / ol) * 1.1];
+  ctx.beginPath(); for (const P of [A2, B2]) { ctx.moveTo(P[0] - t[0], P[1] - t[1]); ctx.lineTo(P[0] + t[0], P[1] + t[1]); } ctx.stroke();
+  ctx.save(); ctx.translate((A2[0] + B2[0]) / 2, (A2[1] + B2[1]) / 2); let ang = Math.atan2(uy, ux); if (ang > Math.PI / 2 + 0.01 || ang < -Math.PI / 2 - 0.01) ang += Math.PI; ctx.rotate(ang);
+  ctx.font = `${sz}px "IBM Plex Sans Thai",sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillStyle = ctx.strokeStyle; ctx.fillText(txt, 0, -0.6); ctx.restore();
+}
+function drawView(ctx, key, c, L) {
+  const v = PV[key], b = viewBounds(v), s = 1 / L.den;
+  const cx = c.x + c.w / 2, cy = c.y + (c.h - 6) / 2, uc = (b.u0 + b.u1) / 2, vc = (b.v0 + b.v1) / 2;
+  const X = u => cx + (u - uc) * s, Y = w => cy - (w - vc) * s;
+  const P2 = a => [X(a[v.u]), Y(a[v.v])];
+  ctx.save(); ctx.beginPath(); ctx.rect(c.x, c.y, c.w, c.h); ctx.clip();
+  ctx.lineJoin = 'round';
+  for (const p of [...M.parts].sort((a, b) => v.depth(a) - v.depth(b))) {
+    const x0 = X(p.min[v.u]), x1 = X(p.max[v.u]), y0 = Y(p.max[v.v]), y1 = Y(p.min[v.v]);
+    ctx.fillStyle = isFlat(p) ? '#eef1f4' : '#f4e6cc'; ctx.strokeStyle = '#1b1b1b'; ctx.lineWidth = 0.35;
+    if (x1 - x0 < 0.05 || y1 - y0 < 0.05) { ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); }
+    else { ctx.fillRect(x0, y0, x1 - x0, y1 - y0); ctx.strokeRect(x0, y0, x1 - x0, y1 - y0); }
+  }
+  ctx.strokeStyle = '#1b1b1b'; ctx.lineWidth = 0.25;
+  for (const l of M.lines) { const A = P2(l.a), B = P2(l.b); ctx.beginPath(); ctx.moveTo(...A); ctx.lineTo(...B); ctx.stroke(); }
+  if (PO_.guides) { ctx.strokeStyle = '#7a8ca6'; ctx.lineWidth = 0.15; ctx.setLineDash([1.5, 1]); for (const l of M.guides) { const A = P2(l.a), B = P2(l.b); ctx.beginPath(); ctx.moveTo(...A); ctx.lineTo(...B); ctx.stroke(); } ctx.setLineDash([]); }
+  ctx.strokeStyle = '#1d4f91'; ctx.lineWidth = 0.18;
+  if (PO_.dims) for (const d of M.dims) {
+    const ab = fa(d.b).sub(fa(d.a)), off = fa(d.off);
+    if (Math.hypot(g(ab, v.u), g(ab, v.v)) < ab.length() * 0.999 || Math.abs(g(off, v.n)) > 0.5) continue;
+    const A = P2(d.a), B = P2(d.b); drawDimLine(ctx, A, B, fmt(ab.length()), [g(off, v.u) * s, -g(off, v.v) * s], 2.6);
+  }
+  if (PO_.auto && M.parts.length) {
+    let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9; for (const p of M.parts) { u0 = Math.min(u0, p.min[v.u]); u1 = Math.max(u1, p.max[v.u]); v0 = Math.min(v0, p.min[v.v]); v1 = Math.max(v1, p.max[v.v]); }
+    ctx.strokeStyle = '#444'; ctx.lineWidth = 0.18;
+    if (u1 - u0 > 0) drawDimLine(ctx, [X(u0), Y(v0)], [X(u1), Y(v0)], fmt(u1 - u0), [0, 7], 2.8);
+    if (v1 - v0 > 0) drawDimLine(ctx, [X(u1), Y(v1)], [X(u1), Y(v0)], fmt(v1 - v0), [7, 0], 2.8);
+  }
+  ctx.restore();
+  ctx.fillStyle = '#1b1b1b'; ctx.font = '600 3.4px "IBM Plex Sans Thai",sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  ctx.fillText(`${v.name}  1:${L.den}`, c.x + 2, c.y + c.h - 1.5);
+}
+function drawSheet(ctx, L, iso) {
+  const { Wp, Hp } = L;
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, Wp, Hp);
+  ctx.strokeStyle = '#1b1b1b'; ctx.lineWidth = 0.5; ctx.strokeRect(6, 6, Wp - 12, Hp - 12);
+  L.list.forEach((k, i) => {
+    const c = L.cells[i];
+    ctx.strokeStyle = '#d0d0d0'; ctx.lineWidth = 0.15; ctx.strokeRect(c.x + 1, c.y + 1, c.w - 2, c.h - 2);
+    if (k === 'iso') {
+      if (iso) { const r = Math.min((c.w - 8) / iso.width, (c.h - 12) / iso.height), w = iso.width * r, h = iso.height * r; ctx.drawImage(iso, c.x + (c.w - w) / 2, c.y + 3 + (c.h - 9 - h) / 2, w, h); }
+      ctx.fillStyle = '#1b1b1b'; ctx.font = '600 3.4px "IBM Plex Sans Thai",sans-serif'; ctx.textAlign = 'left'; ctx.fillText('ภาพ 3 มิติ (ไม่ตามมาตราส่วน)', c.x + 2, c.y + c.h - 1.5);
+    } else drawView(ctx, k, c, L);
+  });
+  const ty = Hp - 6 - 16; ctx.strokeStyle = '#1b1b1b'; ctx.lineWidth = 0.4; ctx.strokeRect(6, ty, Wp - 12, 16);
+  ctx.fillStyle = '#1b1b1b'; ctx.textAlign = 'left'; ctx.font = '600 5px "IBM Plex Sans Thai",sans-serif'; ctx.fillText($('fname').value || 'ไม่มีชื่อ', 10, ty + 10.5);
+  ctx.font = '3.2px "IBM Plex Sans Thai",sans-serif'; ctx.textAlign = 'right';
+  const dt = new Date(), ds = `${dt.getDate()}/${dt.getMonth() + 1}/${dt.getFullYear() + 543}`;
+  ctx.fillText(`หน่วย มิลลิเมตร · มาตราส่วน 1:${L.den} · ${ds} · Mini Sketch`, Wp - 10, ty + 10);
+}
+function drawCutSheet(ctx, L, rows, page, per, pages) {
+  const { Wp, Hp } = L, t = cutTotals(rows);
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, Wp, Hp); ctx.strokeStyle = '#1b1b1b'; ctx.lineWidth = 0.5; ctx.strokeRect(6, 6, Wp - 12, Hp - 12);
+  ctx.fillStyle = '#1b1b1b'; ctx.textAlign = 'left'; ctx.font = '600 6px "IBM Plex Sans Thai",sans-serif';
+  ctx.fillText('รายการตัดไม้ · ' + ($('fname').value || ''), 14, 20);
+  ctx.font = '3.4px "IBM Plex Sans Thai",sans-serif'; ctx.fillText(`หน่วย มิลลิเมตร · หน้า ${page + 1}/${pages}`, 14, 26);
+  const cols = [[14, 'ที่', 'left'], [24, 'ชื่อ', 'left'], [Wp - 82, 'หนา', 'right'], [Wp - 62, 'กว้าง', 'right'], [Wp - 40, 'ยาว', 'right'], [Wp - 16, 'จำนวน', 'right']];
+  let y = 36; ctx.font = '600 3.6px "IBM Plex Sans Thai",sans-serif'; for (const [x, h, al] of cols) { ctx.textAlign = al; ctx.fillText(h, x, y); }
+  ctx.lineWidth = 0.3; ctx.beginPath(); ctx.moveTo(12, y + 2); ctx.lineTo(Wp - 12, y + 2); ctx.stroke();
+  ctx.font = '3.6px "IBM Plex Sans Thai",sans-serif'; ctx.lineWidth = 0.12;
+  rows.slice(page * per, page * per + per).forEach((r, i) => {
+    y += 8; const idx = page * per + i + 1; let nm = [...r.names].join(', '); const maxW = Wp - 82 - 30 - 24; while (ctx.measureText(nm).width > maxW && nm.length > 3) nm = nm.slice(0, -2);
+    const vals = [String(idx), nm, fmt(r.t), fmt(r.w), fmt(r.l), String(r.n)];
+    cols.forEach(([x, , al], j) => { ctx.textAlign = al; ctx.fillText(vals[j], x, y); });
+    ctx.beginPath(); ctx.moveTo(12, y + 2.5); ctx.lineTo(Wp - 12, y + 2.5); ctx.stroke();
+  });
+  if (page === pages - 1) { y += 11; ctx.textAlign = 'left'; ctx.font = '600 3.8px "IBM Plex Sans Thai",sans-serif'; ctx.fillText(`รวม ${t.n} ชิ้น · เนื้อไม้ ${t.m3.toFixed(4)} ลบ.ม. ≈ ${t.ft3.toFixed(2)} ลบ.ฟ.`, 14, y); }
+}
+async function renderSheets(pxmm) {
+  try { await document.fonts.load('16px "IBM Plex Sans Thai"'); } catch (e) { }
+  const L = printLayout(), iso = L.list.includes('iso') ? await captureIso() : null, out = [];
+  const mk = draw => { const c = document.createElement('canvas'); c.width = Math.round(L.Wp * pxmm); c.height = Math.round(L.Hp * pxmm); const ctx = c.getContext('2d'); ctx.scale(pxmm, pxmm); draw(ctx); return c; };
+  if (L.list.length) out.push(mk(ctx => drawSheet(ctx, L, iso)));
+  if (PO_.cut) { const rows = cutList(); if (rows.length) { const per = Math.max(5, Math.floor((L.Hp - 60) / 8)), pages = Math.ceil(rows.length / per); for (let pg = 0; pg < pages; pg++) out.push(mk(ctx => drawCutSheet(ctx, L, rows, pg, per, pages))); } }
+  return { L, out };
+}
+function openPrint() {
+  cancelTool();
+  const ck = (id, on, txt) => `<label><input type="checkbox" id="${id}" ${on ? 'checked' : ''}> ${txt}</label>`;
+  openModal(`<h3>พิมพ์ / PDF</h3><div class="prt" id="prtWrap"><div>
+    <div class="frm"><label for="pPaper">กระดาษ</label><select id="pPaper"><option value="a4">A4</option><option value="a3">A3</option></select>
+    <label for="pOrient">แนว</label><select id="pOrient"><option value="land">แนวนอน</option><option value="port">แนวตั้ง</option></select>
+    <label for="pScale">มาตราส่วน</label><select id="pScale"><option value="fit">พอดีหน้า (อัตโนมัติ)</option>${SCALES.map(s => `<option value="${s}">1:${s}</option>`).join('')}</select></div>
+    <p class="muted" style="margin:14px 0 4px">มุมที่จะพิมพ์</p>
+    <div class="chk">${ck('pvTop', PO_.views.top, 'บน')}${ck('pvFront', PO_.views.front, 'หน้า')}${ck('pvSide', PO_.views.side, 'ข้าง')}${ck('pvIso', PO_.views.iso, '3 มิติ')}</div>
+    <p class="muted" style="margin:10px 0 4px">ใส่ในแผ่นงาน</p>
+    <div class="chk">${ck('pDims', PO_.dims, 'เส้นบอกขนาดที่วาด')}${ck('pAuto', PO_.auto, 'ขนาดรวมอัตโนมัติ')}${ck('pGuides', PO_.guides, 'เส้นไกด์')}${ck('pCut', PO_.cut, 'หน้ารายการตัดไม้')}</div>
+    <div id="pWarn"></div>
+    <div class="row"><button class="btn pri" id="pPdf">ดาวน์โหลด PDF</button>${inFrame ? '' : '<button class="btn" id="pPrint">สั่งพิมพ์</button>'}<button class="btn" id="pClose">ปิด</button></div>
+    <p class="muted">${inFrame ? 'ในหน้านี้สั่งพิมพ์ตรงไม่ได้ ให้ดาวน์โหลด PDF แล้วเปิดพิมพ์ ขนาดในกระดาษตรงตามมาตราส่วน (ตั้งเครื่องพิมพ์เป็น 100% ไม่ย่อ)' : 'ตั้งเครื่องพิมพ์เป็น 100% (ไม่ย่อให้พอดี) เพื่อให้วัดขนาดจากกระดาษได้ตรงมาตราส่วน'}</p>
+    </div><div id="pPrev"></div></div>`);
+  $('pPaper').value = PO_.paper; $('pOrient').value = PO_.orient; $('pScale').value = String(PO_.scale);
+  const read = () => {
+    PO_ = { paper: $('pPaper').value, orient: $('pOrient').value, scale: $('pScale').value, views: { top: $('pvTop').checked, front: $('pvFront').checked, side: $('pvSide').checked, iso: $('pvIso').checked }, cut: $('pCut').checked, dims: $('pDims').checked, auto: $('pAuto').checked, guides: $('pGuides').checked };
+    try { localStorage.setItem(CFG.storeKey + '.print', JSON.stringify(PO_)); } catch (e) { }
+  };
+  let busy = 0;
+  const prev = async () => {
+    if (!$('pPaper')) return; read(); const my = ++busy; const box = $('pPrev'); if (!box) return;
+    const pw = Math.max(240, Math.min(box.clientWidth - 24, 640)), { L, out } = await renderSheets(pw / sheetWH()[0]);
+    if (my !== busy || !$('pPrev')) return;
+    box.innerHTML = ''; out.forEach(c => { c.style.width = pw + 'px'; box.appendChild(c); });
+    if (!out.length) box.innerHTML = '<p style="color:#fff">ยังไม่ได้เลือกสิ่งที่จะพิมพ์</p>';
+    $('pWarn').textContent = L.over ? `งานใหญ่เกินกระดาษที่มาตราส่วน 1:${L.den} ลองเลือก "พอดีหน้า" หรือกระดาษ A3` : '';
+  };
+  $('prtWrap').addEventListener('change', prev);
+  $('pClose').onclick = closeModal;
+  $('pPdf').onclick = async () => {
+    read(); if (!window.jspdf) return toast('โหลดตัวสร้าง PDF ไม่สำเร็จ');
+    toast('กำลังสร้าง PDF…', 8000);
+    const { L, out } = await renderSheets(7); if (!out.length) return toast('ยังไม่ได้เลือกสิ่งที่จะพิมพ์');
+    const or = L.Wp > L.Hp ? 'landscape' : 'portrait', doc = new window.jspdf.jsPDF({ orientation: or, unit: 'mm', format: [L.Wp, L.Hp] });
+    out.forEach((c, i) => { if (i) doc.addPage([L.Wp, L.Hp], or); doc.addImage(c.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, L.Wp, L.Hp); });
+    await saveFile(fileBase() + '.pdf', doc.output('blob'), () => doc.save(fileBase() + '.pdf'));
+  };
+  if ($('pPrint')) $('pPrint').onclick = async () => {
+    read(); const { L, out } = await renderSheets(8); const pa = $('printArea');
+    pa.innerHTML = `<style>@page{size:${L.Wp}mm ${L.Hp}mm;margin:0}</style>`;
+    out.forEach(c => { const im = new Image(); im.src = c.toDataURL('image/png'); im.style.width = L.Wp + 'mm'; im.style.height = L.Hp + 'mm'; pa.appendChild(im); });
+    setTimeout(() => window.print(), 300);
+  };
+  setTimeout(prev, 30);
+}
+
+/* ---------- 11. FILE ---------- */
+let DL = null;
+const fileBase = () => ($('fname').value || 'mini-sketch').trim().replace(/[\\/:*?"<>|#&']+/g, '').replace(/\s+/g, ' ') || 'mini-sketch';
+async function saveFile(name, data, localFallback) {
+  if (DL) {
+    try { await DL.save({ filename: name, data }); toast('บันทึกไฟล์แล้ว'); return; }
+    catch (e) { if (e && e.code === 'declined') return; if (e && e.code === 'rate_limited') return toast('รอสักครู่แล้วลองใหม่'); }
+  }
+  if (!inFrame) {
+    if (localFallback) return localFallback();
+    const url = URL.createObjectURL(data instanceof Blob ? data : new Blob([data])); const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000); return;
+  }
+  if (typeof data === 'string') showText('คัดลอกข้อมูล (' + name + ')', data); else toast('หน้านี้บันทึกไฟล์ไม่ได้ ลองเปิดในเบราว์เซอร์บนคอม');
+}
+function saveModel() { saveFile(fileBase() + '.json', JSON.stringify({ app: 'mini-sketch', name: $('fname').value, model: M }, null, 1)); }
+function loadModel(obj) {
+  const m = obj && obj.model ? obj.model : obj;
+  if (!m || !Array.isArray(m.parts)) throw new Error('bad');
+  const clean = emptyModel();
+  for (const k of ['parts', 'lines', 'guides', 'gpoints', 'dims']) clean[k] = Array.isArray(m[k]) ? m[k] : [];
+  clean.nextId = Math.max(+m.nextId || 1, ...['parts', 'lines', 'guides', 'gpoints', 'dims'].flatMap(k => clean[k].map(e => +e.id + 1)), 1);
+  cancelTool(); pushUndo(); M = clean; S.sel.clear(); S.lastOp = null;
+  if (obj.name) $('fname').value = String(obj.name).slice(0, 80);
+  changed(); zoomExtents();
+}
+$('bSave').onclick = saveModel;
+$('bOpen').onclick = () => $('fileIn').click();
+$('bPrint').onclick = openPrint;
+function readFile(f) { const rd = new FileReader(); rd.onload = () => { try { loadModel(JSON.parse(rd.result)); toast('เปิดไฟล์แล้ว'); } catch (err) { toast('ไฟล์นี้ไม่ใช่งานของ Mini Sketch'); } }; rd.readAsText(f); }
+$('fileIn').onchange = e => { const f = e.target.files[0]; if (f) readFile(f); e.target.value = ''; };
+$('bNew').onclick = () => { cancelTool(); pushUndo(); M = emptyModel(); S.sel.clear(); S.lastOp = null; $('fname').value = 'งานไม้ของฉัน'; changed(); zoomExtents(VIEWDIR.iso); toast('เริ่มงานใหม่แล้ว (Ctrl+Z เพื่อย้อน)'); };
+vp.addEventListener('dragover', e => e.preventDefault());
+vp.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) readFile(f); });
+
+/* ---------- 12. START ---------- */
+function sampleModel() {
+  // ตัวอย่าง: ม้านั่งไม้ 500×300×450
+  M = emptyModel();
+  addPart(V(0, 0, 430), V(500, 300, 450), 'หน้าม้านั่ง');
+  for (const [x, y] of [[20, 20], [440, 20], [20, 240], [440, 240]]) addPart(V(x, y, 0), V(x + 40, y + 40, 430), 'ขา');
+  addPart(V(60, 20, 330), V(440, 40, 400), 'คานหน้า'); addPart(V(60, 260, 330), V(440, 280, 400), 'คานหลัง');
+  M.dims.push({ id: nid(), a: [0, 0, 450], b: [500, 0, 450], off: [0, -120, 0] });
+}
+buildToolbar();
+let restored = false;
+try { const s = JSON.parse(localStorage.getItem(CFG.storeKey) || 'null'); if (s && s.model && Array.isArray(s.model.parts)) { M = s.model; if (s.name) $('fname').value = s.name; restored = true; } } catch (e) { }
+if (!restored) { sampleModel(); $('fname').value = 'ม้านั่งตัวอย่าง'; }
+buildHelpers(); resize(); changed(false); setTool('select'); zoomExtents(VIEWDIR.iso);
+if (!restored) setTimeout(() => toast('นี่คืองานตัวอย่าง (ม้านั่ง) กด "ใหม่" เพื่อเริ่มงานเปล่า', 5000), 600);
+const themeMO = new MutationObserver(buildHelpers); themeMO.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', buildHelpers); } catch (e) { }
+if (window.claude && window.claude.use) window.claude.use('downloads').then(d => { DL = d; }).catch(() => { });
+})();
+</script>
+</body>
+</html>
