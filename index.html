@@ -80,6 +80,7 @@ button{cursor:pointer}
 #mk[data-k=edge]{border-color:#d43a2b;border-radius:2px;width:10px;height:10px;margin:-5px 0 0 -5px}
 #mk[data-k=face]{border-color:#2f7de1;border-radius:2px;transform:rotate(45deg);width:10px;height:10px;margin:-5px 0 0 -5px}
 #mk[data-k=axis]{width:8px;height:8px;margin:-4px 0 0 -4px}
+#mk[data-k=align]{border-color:#06a6c4;background:#06a6c455;width:10px;height:10px;margin:-5px 0 0 -5px}
 #mkt,#tip{position:absolute;pointer-events:none;display:none;padding:2px 7px;border-radius:5px;font-size:12px;white-space:nowrap;background:#1e2022;color:#fff}
 #tip{background:var(--acc);font-weight:600}
 #band{position:absolute;display:none;border:1px solid var(--acc);background:#2f7de11a;pointer-events:none}
@@ -350,13 +351,13 @@ function tempSeg(a, b, color = '#222', dashed = false) {
   const l = new THREE.LineSegments(geo, mat); l.userData.ownMat = true; if (dashed) l.computeLineDistances();
   gTemp.add(l); requestRender();
 }
-function tempSegs(segs, color) { const l = new THREE.LineSegments(segGeom(segs), new THREE.LineBasicMaterial({ color })); l.userData.ownMat = true; gTemp.add(l); requestRender(); }
-function tempQuad(c, color = 0x2f7de1, op = 0.2) {
+function tempSegs(segs, color, noDepth = false) { const l = new THREE.LineSegments(segGeom(segs), new THREE.LineBasicMaterial({ color, depthTest: !noDepth })); l.userData.ownMat = true; l.renderOrder = 3; gTemp.add(l); requestRender(); }
+function tempQuad(c, color = 0x2f7de1, op = 0.2, noDepth = false) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([c[0], c[1], c[2], c[0], c[2], c[3]].flatMap(v => [v.x, v.y, v.z])), 3));
-  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-  m.userData.ownMat = true; gTemp.add(m);
-  tempSegs([[c[0], c[1]], [c[1], c[2]], [c[2], c[3]], [c[3], c[0]]], color);
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, side: THREE.DoubleSide, depthWrite: false, depthTest: !noDepth, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  m.userData.ownMat = true; m.renderOrder = 2; gTemp.add(m);
+  tempSegs([[c[0], c[1]], [c[1], c[2]], [c[2], c[3]], [c[3], c[0]]], color, noDepth);
 }
 function hoverHi(key, color = '#5c9df0') {
   const e = ent(key); if (!e) return;
@@ -532,7 +533,7 @@ function findSnap(x, y, opt = {}) {
     if (hidden(c.v.distanceTo(cp))) continue;
     const sc = d + PRI[c.kind]; if (sc < bd) { bd = sc; best = c; }
   }
-  if (best) return { p: best.v.clone(), kind: best.kind, ref: best.ref, fh };
+  if (best) { acquire(best); return { p: best.v.clone(), kind: best.kind, ref: best.ref, fh }; }
   let be = null, bed = 1e9;
   for (const e of SN.edges) {
     if (skip && e.ref === skip) continue;
@@ -549,6 +550,36 @@ function findSnap(x, y, opt = {}) {
   }
   return { p: null, fh: null };
 }
+/* ---- จุดอ้างอิงแนว (แบบ SketchUp "From Point") ----
+   จุดที่เมาส์เคยชี้ (จำไว้ 6 จุด) + จุดกึ่งกลางเส้น/กึ่งกลางหน้า ของชิ้นที่เมาส์อยู่ ถูกใช้เป็นแนวอ้างอิง
+   เมื่อเคอร์เซอร์อยู่แนวเดียวกับจุดเหล่านี้ จะดูดเข้าแนวนั้น ทำให้หาจุดกึ่งกลาง/แบ่งครึ่งได้ทันที */
+function acquire(c) {
+  if (!S.acq || !c || !POINTK.has(c.kind)) return;
+  if (S.acq.some(a => a.v.distanceTo(c.v) < 0.01)) return;
+  S.acq.push({ v: c.v.clone(), kind: c.kind }); if (S.acq.length > 6) S.acq.shift();
+}
+function alignRefs(sn, extraIds = []) {
+  const out = [...(S.acq || [])], ids = new Set(extraIds.filter(Boolean).map(i => 'p' + i));
+  if (sn && sn.fh) ids.add('p' + sn.fh.id);
+  for (const c of SN.points) if (c.ref && ids.has(c.ref) && (c.kind === 'mid' || c.kind === 'center')) out.push(c);
+  return out;
+}
+function alignSnap(p, axes, refs) {
+  const guides = [], q = p.clone(), thr = thrPx() * 0.8;
+  for (const a of axes) {
+    let best = null, bd = thr; const sq = scr(q);
+    for (const R of refs) {
+      const q2 = q.clone(); q2.setComponent(a, g(R.v, a)); const s2 = scr(q2);
+      const d = Math.hypot(s2.x - sq.x, s2.y - sq.y);
+      if (d < bd || (d === bd && best && R.kind === 'mid')) { bd = d; best = R; }
+    }
+    if (best) { q.setComponent(a, g(best.v, a)); guides.push(best); }
+  }
+  return { p: q, guides };
+}
+const GCOL = { mid: '#06a6c4', center: '#8a44d6', end: '#1f9d3a', gpoint: '#c46a06' };
+function drawGuides(t) { if (t && t.guides) for (const R of t.guides) tempSeg(R.v, t.p, GCOL[R.kind] || '#888', true); }
+const alignLabel = t => t && t.guides && t.guides.length ? ' · แนว' + t.guides.map(R => KNAME[R.kind]).join(' + ') : '';
 function axisInfer(from, x, y) {
   const s0 = scr(from), mx = x - s0.x, my = y - s0.y;
   if (Math.hypot(mx, my) < 12) return null;
@@ -571,11 +602,12 @@ function track(ev, opt = {}) {
       let p;
       if (sn.p && POINTK.has(sn.kind)) p = from.clone().addScaledVector(AXV[lock], sn.p.clone().sub(from).dot(AXV[lock]));
       else { const s = lineParam(from, AXV[lock]); p = from.clone().addScaledVector(AXV[lock], s == null ? 0 : Math.round(s)); }
-      out = { p, kind: 'axis', axis: lock, locked: true, fh: sn.fh };
+      const al = POINTK.has(sn.kind) ? { p, guides: [] } : alignSnap(p, [lock], alignRefs(sn));
+      out = { p: al.p, guides: al.guides, kind: 'axis', axis: lock, locked: true, fh: sn.fh };
     } else if (sn.p && POINTK.has(sn.kind)) out = sn;
     else {
       const ai = axisInfer(from, ev.x, ev.y);
-      if (ai != null) { const s = lineParam(from, AXV[ai]); if (s != null) out = { p: from.clone().addScaledVector(AXV[ai], Math.round(s)), kind: 'axis', axis: ai, fh: sn.fh }; }
+      if (ai != null) { const s = lineParam(from, AXV[ai]); if (s != null) { const al = alignSnap(from.clone().addScaledVector(AXV[ai], Math.round(s)), [ai], alignRefs(sn)); out = { p: al.p, guides: al.guides, kind: 'axis', axis: ai, fh: sn.fh }; } }
     }
   }
   if (!out && sn.p) out = sn;
@@ -593,7 +625,7 @@ function marker(t) {
   if (!t || !t.p || !t.kind || t.kind === 'ground' || t.kind === 'free') { mk.style.display = mt.style.display = 'none'; return; }
   const s = scr(t.p); mk.dataset.k = t.kind; mk.style.display = 'block'; mk.style.left = s.x + 'px'; mk.style.top = s.y + 'px';
   mk.style.borderColor = t.kind === 'axis' ? AXC[t.axis] : ''; mk.style.background = t.kind === 'axis' ? AXC[t.axis] : '';
-  mt.textContent = t.kind === 'axis' ? (t.locked ? 'ล็อก ' : '') + AXN[t.axis] : KNAME[t.kind];
+  mt.textContent = (t.kind === 'axis' ? (t.locked ? 'ล็อก ' : '') + AXN[t.axis] : t.kind === 'align' ? 'แนวเดียวกัน' : KNAME[t.kind]) + alignLabel(t);
   mt.style.display = 'block'; mt.style.left = (s.x + 12) + 'px'; mt.style.top = (s.y + 10) + 'px';
 }
 function tip(text, ev) { const t = $('tip'); if (!text) { t.style.display = 'none'; return; } t.textContent = text; t.style.display = 'block'; t.style.left = (ev.x + 14) + 'px'; t.style.top = (ev.y - 30) + 'px'; }
@@ -603,7 +635,7 @@ const colorOf = t => t && t.kind === 'axis' ? AXC[t.axis] : '#222';
    เครื่องมือแต่ละตัวเป็นอ็อบเจกต์: {key, name, label(ช่องตัวเลข), icon, hint(), move(ev), down(ev), up(ev,dragged), vcb(v), cancel()}
    ev = {x,y,shift,ctrl}  พิกัดพิกเซลในจอวาด   v = ผลจาก parseVCB()
    เพิ่มเครื่องมือใหม่: เขียนอ็อบเจกต์ใน TOOLS แล้วใส่ id ใน TOOL_ORDER                         */
-const S = { tool: 'select', step: 0, d: null, sel: new Set(), lastOp: null, lockAxis: null, shiftAxis: null, lastInferAxis: null, opOpen: false, copyMode: false };
+const S = { tool: 'select', step: 0, d: null, sel: new Set(), lastOp: null, lockAxis: null, shiftAxis: null, lastInferAxis: null, opOpen: false, copyMode: false, acq: [] };
 const ICON = {
   select: '<path d="M6 3l13 8-6 1.6L10.5 19z"/>',
   line: '<path d="M5 19L19 5"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/>',
@@ -646,7 +678,7 @@ TOOLS.line = {
     clearTemp();
     if (!S.step) { marker(track(ev)); return; }
     const t = track(ev, { from: S.d.a }); if (!t.p) return;
-    S.d.b = t.p; marker(t); tempSeg(S.d.a, t.p, colorOf(t));
+    S.d.b = t.p; marker(t); tempSeg(S.d.a, t.p, colorOf(t)); drawGuides(t);
     const L = S.d.a.distanceTo(t.p); tip(fmt(L) + ' mm', ev); vcbShow(fmt(L));
   },
   down(ev) {
@@ -689,23 +721,28 @@ TOOLS.rect = {
   move(ev) {
     clearTemp();
     if (!S.step) { const t = track(ev); marker(t); if (t.fh) tempQuad(faceCorners(faceRect(t.fh)), 0x2f7de1, 0.08); return; }
-    const d = S.d, sn = findSnap(ev.x, ev.y);
-    let p = sn.p && POINTK.has(sn.kind) ? sn.p.clone() : planeHit(d.axis, d.c);
+    const d = S.d, sn = findSnap(ev.x, ev.y), snapped = sn.p && POINTK.has(sn.kind);
+    let p = snapped ? sn.p.clone() : planeHit(d.axis, d.c), t = snapped ? sn : null;
     if (!p) return;
-    if (!(sn.p && POINTK.has(sn.kind))) for (const i of IP[d.axis]) p.setComponent(i, Math.round(g(p, i)));
-    p.setComponent(d.axis, d.c); d.p2 = p; marker(sn.p && POINTK.has(sn.kind) ? sn : null);
-    this.preview(); const [u, v] = IP[d.axis];
+    if (!snapped) {
+      for (const i of IP[d.axis]) p.setComponent(i, Math.round(g(p, i)));
+      p.setComponent(d.axis, d.c);
+      const al = alignSnap(p, IP[d.axis], alignRefs(sn, [d.pid]));
+      p = al.p; if (al.guides.length) t = { p, kind: 'align', guides: al.guides };
+    }
+    p.setComponent(d.axis, d.c); d.p2 = p; marker(t);
+    this.preview(); if (t) drawGuides({ p, guides: t.guides }); const [u, v] = IP[d.axis];
     const txt = fmt(Math.abs(g(p, u) - g(d.p1, u))) + ',' + fmt(Math.abs(g(p, v) - g(d.p1, v)));
     vcbShow(txt); tip(txt.replace(',', ' × ') + ' mm', ev);
   },
-  preview() { const d = S.d, [u, v] = IP[d.axis]; tempQuad([d.p1, pt3(d.axis, d.c, u, g(d.p2, u), v, g(d.p1, v)), d.p2, pt3(d.axis, d.c, u, g(d.p1, u), v, g(d.p2, v))]); },
+  preview() { const d = S.d, [u, v] = IP[d.axis]; tempQuad([d.p1, pt3(d.axis, d.c, u, g(d.p2, u), v, g(d.p1, v)), d.p2, pt3(d.axis, d.c, u, g(d.p1, u), v, g(d.p2, v))], 0x2f7de1, 0.22, true); },
   down(ev) {
     if (!S.step) {
       const t = track(ev); if (!t.p) return;
       let axis = 2, c = g(t.p, 2);
       if (t.fh && Math.abs(g(t.p, t.fh.axis) - faceC(t.fh)) < 0.6) { axis = t.fh.axis; c = faceC(t.fh); }
       const p1 = t.p.clone(); p1.setComponent(axis, c);
-      S.d = { p1, p2: p1.clone(), axis, c }; S.step = 1; refreshHint(); return;
+      S.d = { p1, p2: p1.clone(), axis, c, pid: t.fh ? t.fh.id : null }; S.step = 1; refreshHint(); return;
     }
     this.move(ev); this.finish();
   },
@@ -785,7 +822,7 @@ TOOLS.move = {
     clearTemp();
     if (!S.step) { const t = track(ev); marker(t); if (!S.sel.size) { const h = hoverEnt(ev); if (h) hoverHi(h); } return; }
     const d = S.d, t = track(ev, { from: d.base }); if (!t.p) return;
-    marker(t); this.apply(t.p.clone().sub(d.base)); tempSeg(d.base, t.p, colorOf(t), true);
+    marker(t); this.apply(t.p.clone().sub(d.base)); tempSeg(d.base, t.p, colorOf(t), true); drawGuides(t);
     tip(fmt(d.delta.length()) + ' mm', ev); vcbShow(fmt(d.delta.length()));
   },
   down(ev) {
@@ -869,7 +906,7 @@ TOOLS.tape = {
     clearTemp();
     if (!S.step) { marker(track(ev)); return; }
     const t = track(ev, { from: S.d.a }); if (!t.p) return;
-    S.d.b = t.p; marker(t); tempSeg(S.d.a, t.p, colorOf(t), true);
+    S.d.b = t.p; marker(t); tempSeg(S.d.a, t.p, colorOf(t), true); drawGuides(t);
     const L = S.d.a.distanceTo(t.p); tip(fmt(L) + ' mm', ev); vcbShow(fmt(L));
   },
   down(ev) {
@@ -899,7 +936,7 @@ TOOLS.dim = {
   move(ev) {
     clearTemp();
     if (S.step === 0) { marker(track(ev)); return; }
-    if (S.step === 1) { const t = track(ev, { from: S.d.a }); if (!t.p) return; S.d.b = t.p; marker(t); tempSeg(S.d.a, t.p, colorOf(t)); tip(fmt(S.d.a.distanceTo(t.p)) + ' mm', ev); return; }
+    if (S.step === 1) { const t = track(ev, { from: S.d.a }); if (!t.p) return; S.d.b = t.p; marker(t); tempSeg(S.d.a, t.p, colorOf(t)); drawGuides(t); tip(fmt(S.d.a.distanceTo(t.p)) + ' mm', ev); return; }
     marker(null); S.d.off = dimOffset(ev);
     tempSegs(dimSegs({ a: ta(S.d.a), b: ta(S.d.b), off: ta(S.d.off) }), '#2b4f8a'); tip(fmt(S.d.a.distanceTo(S.d.b)) + ' mm', ev);
   },
@@ -949,7 +986,7 @@ function cancelTool() {
 }
 function setTool(id) {
   if (!TOOLS[id]) return;
-  cancelTool(); S.tool = id; S.lockAxis = null; vcbClear();
+  cancelTool(); S.tool = id; S.lockAxis = null; S.acq = []; vcbClear();
   document.querySelectorAll('.tb').forEach(b => b.classList.toggle('on', b.dataset.tool === id));
   const t = TOOLS[id];
   vp.className = t.nav ? 'c-' + t.nav : t.draw ? 'c-draw' : '';
@@ -1082,7 +1119,7 @@ function showHelp() {
   const K = [['Space', 'เลือก'], ['L', 'เส้นตรง'], ['R', 'สี่เหลี่ยม'], ['P', 'ดึงเป็น 3 มิติ'], ['M', 'ย้าย (Ctrl = ก๊อปปี้)'], ['E', 'ยางลบ'], ['T', 'ตลับเมตร'], ['D', 'บอกขนาด'], ['O', 'หมุนกล้อง'], ['H', 'เลื่อนจอ'],
     ['Shift+Z', 'ดูทั้งหมด'], ['Alt+1 / 2 / 3 / 4', 'มุมบน / หน้า / ข้าง / 3 มิติ'], ['→ ← ↑', 'ล็อกแกนแดง / เขียว / น้ำเงิน'], ['Shift ค้าง', 'ล็อกแกนที่กำลังชี้'], ['Ctrl+Z / Ctrl+Y', 'ย้อนกลับ / ทำซ้ำ'], ['Delete', 'ลบที่เลือก'], ['Ctrl+A', 'เลือกทั้งหมด'], ['Esc', 'ยกเลิก'], ['Ctrl+S / Ctrl+O', 'บันทึก / เปิดไฟล์'], ['Ctrl+P', 'พิมพ์ / PDF'],
     ['ลูกกลิ้งกดค้างลาก', 'หมุนกล้อง'], ['Shift + ลูกกลิ้งกดลาก', 'เลื่อนจอ'], ['หมุนลูกกลิ้ง', 'ซูมตรงเมาส์'], ['คลิกขวา', 'เมนู แบ่งครึ่ง / แบ่ง N ส่วน'], ['ทัช: สองนิ้ว', 'ลาก = เลื่อน, หนีบ = ซูม'], ['ทัช: กดค้าง', 'เมนู แบ่งครึ่ง'],
-    ['พิมพ์ 1200,600', 'สี่เหลี่ยมขนาด 1200×600'], ['พิมพ์ x5 หลังก๊อปปี้', 'ก๊อปปี้ 5 ชุด'], ['พิมพ์ /5 หลังก๊อปปี้', 'แบ่งระยะ 5 ช่วง']];
+    ['ชี้ค้างที่จุดใดจุดหนึ่ง', 'จำจุดนั้นเป็นแนวอ้างอิง (เส้นประ)'], ['พิมพ์ 1200,600', 'สี่เหลี่ยมขนาด 1200×600'], ['พิมพ์ x5 หลังก๊อปปี้', 'ก๊อปปี้ 5 ชุด'], ['พิมพ์ /5 หลังก๊อปปี้', 'แบ่งระยะ 5 ช่วง']];
   openModal(`<h3>คีย์ลัดและการใช้งาน</h3><div class="keys">${K.map(([k, v]) => `<div><kbd>${esc(k)}</kbd><span>${esc(v)}</span></div>`).join('')}</div>
     <p class="muted">จุดดูด: <span style="color:#1f9d3a">●</span> ปลายเส้น <span style="color:#06a6c4">●</span> จุดกึ่งกลาง <span style="color:#8a44d6">■</span> กึ่งกลางหน้า <span style="color:#c46a06">●</span> จุดแบ่ง <span style="color:#d43a2b">■</span> บนเส้น <span style="color:#2f7de1">◆</span> บนหน้า</p>
     <div class="row" style="justify-content:flex-end"><button class="btn pri" id="hC">ปิด</button></div>`);
