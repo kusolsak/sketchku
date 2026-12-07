@@ -5,7 +5,9 @@
 
 ## ใช้งาน
 
-เปิด `index.html` ใน Chrome / Edge / Safari (ต้องต่ออินเทอร์เน็ตครั้งแรกเพื่อโหลด Three.js และ jsPDF จาก cdnjs)
+เปิดใช้งานออนไลน์: https://kusolsak.github.io/sketchku/
+
+หรือเปิด `index.html` ใน Chrome / Edge / Safari (ต้องต่ออินเทอร์เน็ตครั้งแรกเพื่อโหลด Three.js และ jsPDF จาก cdnjs)
 
 | ปุ่ม | เครื่องมือ |
 |---|---|
