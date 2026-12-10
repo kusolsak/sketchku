@@ -467,7 +467,8 @@ const thrPx = () => lastPtrTouch ? CFG.snapPxTouch : CFG.snapPx;
 function pickFace() {
   const hits = ray.intersectObjects(meshes, false).filter(h => h.face);
   if (hits.length > 1) { // หน้าเรียบที่วาดทับบนหน้าชิ้นงาน ให้เลือกหน้าเรียบก่อน
-    const fl = hits.find(h => h.object.userData.flat && h.distance < hits[0].distance + 0.6);
+    const area = h => { const sc = h.object.scale; return sc.x * sc.y * sc.z / Math.min(sc.x, sc.y, sc.z); };
+    const fl = hits.filter(h => h.object.userData.flat && h.distance < hits[0].distance + 0.6).sort((a, b) => area(a) - area(b))[0];
     if (fl) hits.unshift(fl);
   }
   for (const h of hits) {
@@ -646,6 +647,7 @@ const ICON = {
   tape: '<circle cx="9" cy="12" r="6"/><circle cx="9" cy="12" r="1.5"/><path d="M15 12h6 M15 18h6"/>',
   dim: '<path d="M3 7v10M21 7v10M3 12h18 M6 9l-3 3 3 3 M18 9l3 3-3 3"/>',
   orbit: '<ellipse cx="12" cy="12" rx="9" ry="4"/><path d="M12 3v18 M17 6.5l2.5 1.5-1 2.6"/>',
+  offset: '<rect x="3" y="5" width="18" height="14" rx="1"/><rect x="7" y="9" width="10" height="6" rx=".5"/>',
   pan: '<path d="M8 13V6a1.5 1.5 0 0 1 3 0v5 M11 11V4.5a1.5 1.5 0 0 1 3 0V11 M14 11V6.5a1.5 1.5 0 0 1 3 0V14a6 6 0 0 1-6 6h-.5a6 6 0 0 1-5-2.7L3.6 14a1.5 1.5 0 0 1 2.5-1.6L8 14"/>'
 };
 const TOOLS = {};
@@ -962,7 +964,53 @@ function dimOffset(ev) {
 TOOLS.orbit = { key: 'o', name: 'หมุนกล้อง', label: 'ความยาว', nav: 'orbit', hint: () => '<b>หมุนกล้อง</b> ลากเพื่อหมุนรอบจุดที่ชี้ · เมาส์: กดลูกกลิ้งค้างลากได้ทุกเวลา' };
 TOOLS.pan = { key: 'h', name: 'เลื่อนจอ', label: 'ความยาว', nav: 'pan', hint: () => '<b>เลื่อนจอ</b> ลากเพื่อเลื่อน · เมาส์: Shift + กดลูกกลิ้งค้าง · ทัช: ลากสองนิ้ว' };
 
-const TOOL_ORDER = ['select', 'line', 'rect', 'push', 'move', 'erase', '|', 'tape', 'dim', '|', 'orbit', 'pan'];
+TOOLS.offset = {
+  key: 'f', name: 'ร่นขอบ (Offset)', label: 'ระยะร่น', draw: true,
+  hint: () => S.step ? '<b>ร่นขอบ</b> เลื่อนเข้าในหรือออกนอกหน้า แล้วคลิก หรือพิมพ์ระยะ (ติดลบ = ขยายออก) แล้ว Enter' : '<b>ร่นขอบ</b> คลิกที่หน้าของสี่เหลี่ยมหรือชิ้นงาน เพื่อสร้างกรอบด้านในห่างจากขอบเท่ากันทุกด้าน แล้วใช้ P ดึง/ดันได้',
+  move(ev) {
+    clearTemp();
+    if (!S.step) { setRay(ev.x, ev.y); const fh = pickFace(); marker(null); if (fh) tempQuad(faceCorners(faceRect(fh)), 0x2f7de1, 0.18); return; }
+    const d = S.d, fr = d.fr, sn = findSnap(ev.x, ev.y);
+    const q = sn.p && POINTK.has(sn.kind) ? sn.p : planeHit(fr.a, fr.c); if (!q) return;
+    marker(sn.p && POINTK.has(sn.kind) ? sn : null);
+    const qu = g(q, fr.u), qv = g(q, fr.v);
+    const inside = qu >= fr.u0 && qu <= fr.u1 && qv >= fr.v0 && qv <= fr.v1;
+    let dist = inside ? Math.min(qu - fr.u0, fr.u1 - qu, qv - fr.v0, fr.v1 - qv)
+      : -Math.hypot(Math.max(fr.u0 - qu, 0, qu - fr.u1), Math.max(fr.v0 - qv, 0, qv - fr.v1));
+    this.preview(Math.round(dist)); tip(fmt(d.dist) + ' mm', ev);
+  },
+  rectFor(fr, dist) { return { u0: fr.u0 + dist, u1: fr.u1 - dist, v0: fr.v0 + dist, v1: fr.v1 - dist }; },
+  preview(dist) {
+    const d = S.d, fr = d.fr, r = this.rectFor(fr, dist); d.dist = dist; vcbShow(fmt(dist));
+    tempSegs([[0, 1], [1, 2], [2, 3], [3, 0]].map(([i, j]) => { const c = faceCorners(fr); return [c[i], c[j]]; }), '#2f7de1');
+    if (r.u1 - r.u0 > 0.5 && r.v1 - r.v0 > 0.5) tempQuad(faceCorners({ ...fr, ...r }), 0x2f7de1, 0.25, true);
+  },
+  down(ev) {
+    if (!S.step) { setRay(ev.x, ev.y); const fh = pickFace(); if (!fh) return; S.d = { fr: faceRect(fh), dist: 0 }; S.step = 1; refreshHint(); return; }
+    this.move(ev); this.finish();
+  },
+  up(ev, dragged) { if (S.step && dragged) { this.move(ev); this.finish(); } },
+  finish(dist = S.d.dist) {
+    const fr = S.d.fr, r = this.rectFor(fr, dist);
+    if (!dist || r.u1 - r.u0 < 0.5 || r.v1 - r.v0 < 0.5) return toast('ระยะร่นมากเกินไป หรือเป็น 0');
+    pushUndo();
+    const p = addPart(pt3(fr.a, fr.c, fr.u, r.u0, fr.v, r.v0), pt3(fr.a, fr.c, fr.u, r.u1, fr.v, r.v1));
+    S.lastOp = { kind: 'offset', id: p.id, fr, dist };
+    S.step = 0; S.d = null; clearTemp(); tip(); marker(null); refreshHint(); changed();
+  },
+  vcb(v) {
+    if (!v.nums || v.nums.length !== 1) return false;
+    const dist = v.nums[0];
+    if (S.step) { this.finish(dist); return true; }
+    const o = S.lastOp; if (!o || o.kind !== 'offset') return false;
+    const p = part(o.id); if (!p) return false;
+    const r = this.rectFor(o.fr, dist); if (r.u1 - r.u0 < 0.5 || r.v1 - r.v0 < 0.5) return false;
+    pushUndo(); const [u, w] = [o.fr.u, o.fr.v];
+    p.min[u] = r1(r.u0); p.max[u] = r1(r.u1); p.min[w] = r1(r.v0); p.max[w] = r1(r.v1); o.dist = dist; changed(); return true;
+  }
+};
+
+const TOOL_ORDER = ['select', 'line', 'rect', 'push', 'offset', 'move', 'erase', '|', 'tape', 'dim', '|', 'orbit', 'pan'];
 const KEYS = {}; for (const id in TOOLS) KEYS[TOOLS[id].key] = id;
 
 function hoverEnt(ev) {
@@ -1116,7 +1164,7 @@ function showText(title, txt) {
   $('txtOut').value = txt; $('txtC').onclick = closeModal;
 }
 function showHelp() {
-  const K = [['Space', 'เลือก'], ['L', 'เส้นตรง'], ['R', 'สี่เหลี่ยม'], ['P', 'ดึงเป็น 3 มิติ'], ['M', 'ย้าย (Ctrl = ก๊อปปี้)'], ['E', 'ยางลบ'], ['T', 'ตลับเมตร'], ['D', 'บอกขนาด'], ['O', 'หมุนกล้อง'], ['H', 'เลื่อนจอ'],
+  const K = [['Space', 'เลือก'], ['L', 'เส้นตรง'], ['R', 'สี่เหลี่ยม'], ['P', 'ดึงเป็น 3 มิติ'], ['F', 'ร่นขอบ (Offset) สร้างกรอบด้านใน'], ['M', 'ย้าย (Ctrl = ก๊อปปี้)'], ['E', 'ยางลบ'], ['T', 'ตลับเมตร'], ['D', 'บอกขนาด'], ['O', 'หมุนกล้อง'], ['H', 'เลื่อนจอ'],
     ['Shift+Z', 'ดูทั้งหมด'], ['Alt+1 / 2 / 3 / 4', 'มุมบน / หน้า / ข้าง / 3 มิติ'], ['→ ← ↑', 'ล็อกแกนแดง / เขียว / น้ำเงิน'], ['Shift ค้าง', 'ล็อกแกนที่กำลังชี้'], ['Ctrl+Z / Ctrl+Y', 'ย้อนกลับ / ทำซ้ำ'], ['Delete', 'ลบที่เลือก'], ['Ctrl+A', 'เลือกทั้งหมด'], ['Esc', 'ยกเลิก'], ['Ctrl+S / Ctrl+O', 'บันทึก / เปิดไฟล์'], ['Ctrl+P', 'พิมพ์ / PDF'],
     ['ลูกกลิ้งกดค้างลาก', 'หมุนกล้อง'], ['Shift + ลูกกลิ้งกดลาก', 'เลื่อนจอ'], ['หมุนลูกกลิ้ง', 'ซูมตรงเมาส์'], ['คลิกขวา', 'เมนู แบ่งครึ่ง / แบ่ง N ส่วน'], ['ทัช: สองนิ้ว', 'ลาก = เลื่อน, หนีบ = ซูม'], ['ทัช: กดค้าง', 'เมนู แบ่งครึ่ง'],
     ['ชี้ค้างที่จุดใดจุดหนึ่ง', 'จำจุดนั้นเป็นแนวอ้างอิง (เส้นประ)'], ['พิมพ์ 1200,600', 'สี่เหลี่ยมขนาด 1200×600'], ['พิมพ์ x5 หลังก๊อปปี้', 'ก๊อปปี้ 5 ชุด'], ['พิมพ์ /5 หลังก๊อปปี้', 'แบ่งระยะ 5 ช่วง']];
