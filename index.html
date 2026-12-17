@@ -135,7 +135,7 @@ table.cut{width:100%;border-collapse:collapse;font-size:13px}
 <aside id="side">
   <div class="sec" id="selSec"></div>
   <div class="sec" id="cutSec"></div>
-  <div class="muted">หน่วยทั้งหมดเป็นมิลลิเมตร (mm)<br>คลิกขวา หรือกดค้างบนแท็บเล็ต ที่หน้าหรือเส้น เพื่อแบ่งครึ่ง / แบ่ง N ส่วน</div>
+  <div class="muted">หน่วยทั้งหมดเป็นมิลลิเมตร (mm)<br>คลิกขวาระหว่างวาด = กลับไปเครื่องมือเลือก · ใช้เครื่องมือเลือกแล้วคลิกขวาที่หน้าหรือเส้น เพื่อแบ่งครึ่ง / แบ่ง N ส่วน (แท็บเล็ต: กดค้าง)</div>
 </aside>
 
 <style>
@@ -1246,7 +1246,7 @@ function showText(title, txt) {
 function showHelp() {
   const K = [['Space', 'เลือก'], ['L', 'เส้นตรง'], ['R', 'สี่เหลี่ยม'], ['C', 'วงกลม (พิมพ์รัศมี)'], ['P', 'ดึงเป็น 3 มิติ'], ['F', 'ร่นขอบ (Offset) สร้างกรอบด้านใน'], ['M', 'ย้าย (Ctrl = ก๊อปปี้)'], ['E', 'ยางลบ'], ['T', 'ตลับเมตร'], ['D', 'บอกขนาด'], ['O', 'หมุนกล้อง'], ['H', 'เลื่อนจอ'],
     ['Shift+Z', 'ดูทั้งหมด'], ['Alt+1 / 2 / 3 / 4', 'มุมบน / หน้า / ข้าง / 3 มิติ'], ['→ ← ↑', 'ล็อกแกนแดง / เขียว / น้ำเงิน'], ['Shift ค้าง', 'ล็อกแกนที่กำลังชี้'], ['Ctrl+Z / Ctrl+Y', 'ย้อนกลับ / ทำซ้ำ'], ['Delete', 'ลบที่เลือก'], ['Ctrl+A', 'เลือกทั้งหมด'], ['Esc', 'ยกเลิก'], ['Ctrl+S / Ctrl+O', 'บันทึก / เปิดไฟล์'], ['Ctrl+P', 'พิมพ์ / PDF'],
-    ['ลูกกลิ้งกดค้างลาก', 'หมุนกล้อง'], ['Shift + ลูกกลิ้งกดลาก', 'เลื่อนจอ'], ['หมุนลูกกลิ้ง', 'ซูมตรงเมาส์'], ['คลิกขวา', 'เมนู แบ่งครึ่ง / แบ่ง N ส่วน'], ['ทัช: สองนิ้ว', 'ลาก = เลื่อน, หนีบ = ซูม'], ['ทัช: กดค้าง', 'เมนู แบ่งครึ่ง'],
+    ['ลูกกลิ้งกดค้างลาก', 'หมุนกล้อง'], ['Shift + ลูกกลิ้งกดลาก', 'เลื่อนจอ'], ['หมุนลูกกลิ้ง', 'ซูมตรงเมาส์'], ['คลิกขวา (ขณะใช้เครื่องมือ)', 'กลับไปเครื่องมือเลือก เหมือน Space'], ['คลิกขวา (เครื่องมือเลือก)', 'เมนู แบ่งครึ่ง / แบ่ง N ส่วน'], ['ทัช: สองนิ้ว', 'ลาก = เลื่อน, หนีบ = ซูม'], ['ทัช: กดค้าง', 'เหมือนคลิกขวา'],
     ['ชี้ค้างที่จุดใดจุดหนึ่ง', 'จำจุดนั้นเป็นแนวอ้างอิง (เส้นประ)'], ['พิมพ์ 1200,600', 'สี่เหลี่ยมขนาด 1200×600'], ['พิมพ์ x5 หลังก๊อปปี้', 'ก๊อปปี้ 5 ชุด'], ['พิมพ์ /5 หลังก๊อปปี้', 'แบ่งระยะ 5 ช่วง']];
   openModal(`<h3>คีย์ลัดและการใช้งาน</h3><div class="keys">${K.map(([k, v]) => `<div><kbd>${esc(k)}</kbd><span>${esc(v)}</span></div>`).join('')}</div>
     <p class="muted">จุดดูด: <span style="color:#1f9d3a">●</span> ปลายเส้น <span style="color:#06a6c4">●</span> จุดกึ่งกลาง <span style="color:#8a44d6">■</span> กึ่งกลางหน้า <span style="color:#c46a06">●</span> จุดแบ่ง <span style="color:#d43a2b">■</span> บนเส้น <span style="color:#2f7de1">◆</span> บนหน้า</p>
@@ -1309,7 +1309,31 @@ function applyVCB() {
   if (!t.vcb || !t.vcb(v)) toast('เครื่องมือนี้ยังรับค่านี้ไม่ได้ ลองเริ่มวาดก่อนแล้วพิมพ์ตัวเลข');
 }
 vcbIn.addEventListener('focus', () => { vcbBuf = ''; setTimeout(() => vcbIn.select(), 0); });
-vcbIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); applyVCB(); } else if (e.key === 'Escape') { vcbClear(); vcbIn.blur(); } e.stopPropagation(); });
+/* อ่านปุ่มตามตำแหน่งบนคีย์บอร์ด (e.code) ไม่ใช่ตัวอักษรที่พิมพ์ออกมา
+   ลืมสลับเป็นภาษาไทยก็ใช้คีย์ลัดและพิมพ์ตัวเลขได้เหมือนภาษาอังกฤษ */
+const THDIG = '๐๑๒๓๔๕๖๗๘๙';
+const ascii = k => k.length === 1 && k.charCodeAt(0) < 128;
+function keyChar(e) {
+  const k = e.key, c = e.code || '';
+  if (k.length !== 1) return k;                       // Enter, Escape, Arrow… ใช้ตามเดิม
+  if (THDIG.includes(k)) return String(THDIG.indexOf(k));
+  let m = c.match(/^Digit(\d)$/);
+  if (m) return e.shiftKey ? (m[1] === '8' ? '*' : ascii(k) ? k : '') : m[1];
+  if ((m = c.match(/^Numpad(\d)$/))) return m[1];
+  const NP = { NumpadDecimal: '.', NumpadSubtract: '-', NumpadMultiply: '*', NumpadDivide: '/', NumpadAdd: '+' };
+  if (NP[c]) return NP[c];
+  if (ascii(k)) return k;                             // คีย์บอร์ดภาษาอังกฤษ (ทุกแบบ)
+  if ((m = c.match(/^Key([A-Z])$/))) return e.shiftKey ? m[1] : m[1].toLowerCase();
+  const PUNC = { Comma: ',', Period: '.', Slash: '/', Minus: '-', Space: ' ', Semicolon: ';' };
+  return PUNC[c] || k;
+}
+vcbIn.addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); applyVCB(); }
+  else if (e.key === 'Escape') { vcbClear(); vcbIn.blur(); }
+  else if (!e.ctrlKey && !e.metaKey) { const ch = keyChar(e); if (ch !== e.key && /^[0-9.,\-x*\/]$/i.test(ch)) { e.preventDefault(); vcbIn.setRangeText(ch, vcbIn.selectionStart, vcbIn.selectionEnd, 'end'); vcbBuf = vcbIn.value; } }
+  e.stopPropagation();
+});
+vcbIn.addEventListener('input', () => { const v = vcbIn.value.replace(/[๐-๙]/g, d => THDIG.indexOf(d)); if (v !== vcbIn.value) vcbIn.value = v; vcbBuf = vcbIn.value; });
 
 function evOf(e) { const r = vp.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey }; }
 const ptrs = new Map();
@@ -1332,7 +1356,7 @@ vp.addEventListener('pointerdown', e => {
       for (const id of ptrs.keys()) ignorePtr.add(id);
       return;
     }
-    deferred = { id: e.pointerId, ev, timer: setTimeout(() => { if (deferred) { const d = deferred; deferred = null; ignorePtr.add(d.id); openMenu(d.ev.x, d.ev.y); } }, 550) };
+    deferred = { id: e.pointerId, ev, timer: setTimeout(() => { if (deferred) { const d = deferred; deferred = null; ignorePtr.add(d.id); rightClick(d.ev); } }, 550) };
     return;
   }
   if (e.button === 1 || (e.button === 0 && TOOLS[S.tool].nav)) { e.preventDefault(); startNav(e.button === 1 ? (e.shiftKey ? 'pan' : 'orbit') : TOOLS[S.tool].nav, ev, e.pointerId); return; }
@@ -1377,7 +1401,11 @@ vp.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); gesture = 
 vp.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !press) { marker(null); if (!S.step) clearTemp(); } });
 vp.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });
 vp.addEventListener('wheel', e => { e.preventDefault(); const ev = evOf(e); const dy = e.deltaMode === 1 ? e.deltaY * 30 : e.deltaY; zoomAt(ev.x, ev.y, Math.exp(Math.max(-2, Math.min(2, dy * 0.0013)))); }, { passive: false });
-vp.addEventListener('contextmenu', e => { e.preventDefault(); const ev = evOf(e); openMenu(ev.x, ev.y); });
+function rightClick(ev) { // คลิกขวา: ระหว่างใช้เครื่องมืออื่น = กลับไปเครื่องมือเลือก, ในเครื่องมือเลือก = เปิดเมนู
+  if (S.tool !== 'select') { setTool('select'); toast('กลับมาที่เครื่องมือเลือก', 1200); return; }
+  openMenu(ev.x, ev.y);
+}
+vp.addEventListener('contextmenu', e => { e.preventDefault(); rightClick(evOf(e)); });
 vp.addEventListener('dblclick', e => { if (S.tool !== 'push' || S.step) return; const o = S.lastOp; if (!o || o.kind !== 'pp') return; const ev = evOf(e); setRay(ev.x, ev.y); const fh = pickFace(); if (!fh || fh.side) return; // ดับเบิลคลิก = ดึงระยะเดิมซ้ำ
   const p = part(fh.id); pushUndo(); S.d = { id: fh.id, axis: fh.axis, sign: fh.sign, hit: fh.point, omin: [...p.min], omax: [...p.max], fdir: fh.sign, out: 0 };
   TOOLS.push.apply(TOOLS.push.outToDelta(S.d, o.out)); S.lastOp = { kind: 'pp', ...S.d }; S.d = null; changed(); });
@@ -1386,7 +1414,7 @@ addEventListener('keydown', e => {
   const tg = e.target;
   if (tg !== vcbIn && tg.matches && tg.matches('input,textarea,select')) return;
   if ($('modal').classList.contains('open')) { if (e.key === 'Escape') closeModal(); return; }
-  const k = e.key, lk = k.length === 1 ? k.toLowerCase() : k;
+  const k = keyChar(e), lk = k.length === 1 ? k.toLowerCase() : k;
   if (k === 'Control' || k === 'Meta') { if (S.tool === 'move' && !e.repeat) toggleCopy(); return; }
   if (e.ctrlKey || e.metaKey) {
     const map = { z: () => e.shiftKey ? redo() : undo(), y: redo, s: saveModel, o: () => $('fileIn').click(), p: openPrint, a: selectAll };
