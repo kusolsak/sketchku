@@ -309,9 +309,91 @@ const isCyl = p => p && p.shape === 'cyl';
 function cylInfo(p) { const a = p.ax, [u, v] = IP[a]; return { a, u, v, r: (p.max[u] - p.min[u]) / 2, cu: (p.max[u] + p.min[u]) / 2, cv: (p.max[v] + p.min[v]) / 2 }; }
 function circlePts(ctr, a, r, n = CSEG) { const [u, v] = IP[a], pts = []; for (let i = 0; i < n; i++) { const t = i / n * Math.PI * 2, p = ctr.clone(); p.setComponent(u, g(ctr, u) + r * Math.cos(t)); p.setComponent(v, g(ctr, v) + r * Math.sin(t)); pts.push(p); } return pts; }
 const loopSegs = pts => pts.map((p, i) => [p, pts[(i + 1) % pts.length]]);
+/* ---- ชิ้นรูปทรงอิสระ (shape:'poly') ----
+   รูปตัดหลายเหลี่ยม p.poly = [[u,v],...] ตั้งฉากกับแกน p.ax (u,v = IP[p.ax]) ยืดจาก min[ax] ถึง max[ax]
+   เกิดจากการดัน/ดึง "พื้นที่ย่อย" ของหน้า ที่ถูกแบ่งด้วยเส้น (L)                                  */
+const isPoly = p => p && p.shape === 'poly';
+const area2 = q => q.reduce((s, a, i) => { const b = q[(i + 1) % q.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0) / 2;
+const d2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+function w3(a, h, x, y) { const [u, v] = IP[a], q = V(); q.setComponent(a, h); q.setComponent(u, x); q.setComponent(v, y); return q; }
+function polyGeom(p) {
+  const a = p.ax, lo = p.min[a], hi = p.max[a], pts = p.poly, ccw = area2(pts) > 0, pos = [];
+  const tri = (A, B, C, want) => { const n = B.clone().sub(A).cross(C.clone().sub(A)); if (n.dot(want) < 0) [B, C] = [C, B]; pos.push(A.x, A.y, A.z, B.x, B.y, B.z, C.x, C.y, C.z); };
+  const up = AXV[a].clone(), dn = up.clone().negate();
+  for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(pts.map(q => new THREE.Vector2(q[0], q[1])), [])) {
+    tri(w3(a, hi, ...pts[i]), w3(a, hi, ...pts[j]), w3(a, hi, ...pts[k]), up);
+    tri(w3(a, lo, ...pts[i]), w3(a, lo, ...pts[j]), w3(a, lo, ...pts[k]), dn);
+  }
+  if (hi - lo > 1e-6) pts.forEach((A, i) => {
+    const B = pts[(i + 1) % pts.length], dx = B[0] - A[0], dy = B[1] - A[1], out = ccw ? [dy, -dx] : [-dy, dx];
+    const want = w3(a, 0, out[0], out[1]); want.setComponent(a, 0);
+    tri(w3(a, lo, ...A), w3(a, lo, ...B), w3(a, hi, ...B), want); tri(w3(a, lo, ...A), w3(a, hi, ...B), w3(a, hi, ...A), want);
+  });
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); geo.computeVertexNormals(); return geo;
+}
+function inPoly(q, pt) { let c = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) { const a = q[i], b = q[j]; if ((a[1] > pt[1]) !== (b[1] > pt[1]) && pt[0] < (b[0] - a[0]) * (pt[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
+function onEdge(q, pt, tol = 0.6) {
+  for (let i = 0; i < q.length; i++) { const a = q[i], b = q[(i + 1) % q.length], L2 = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2; if (L2 < 1e-9) continue;
+    const t = Math.max(0, Math.min(1, ((pt[0] - a[0]) * (b[0] - a[0]) + (pt[1] - a[1]) * (b[1] - a[1])) / L2));
+    if (d2(pt, [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]) < tol) return { i, t }; }
+  return null;
+}
+function splitAlong(q, path) { // แบ่งรูปหลายเหลี่ยม q ด้วยเส้นทาง path ที่ปลายทั้งสองอยู่บนขอบ
+  const P0 = path[0], Pk = path[path.length - 1], e0 = onEdge(q, P0), e1 = onEdge(q, Pk);
+  if (!e0 || !e1 || d2(P0, Pk) < 0.5) return null;
+  const m = [(path[0][0] + path[1][0]) / 2, (path[0][1] + path[1][1]) / 2];
+  if (!inPoly(q, m) || onEdge(q, m, 0.3)) return null;
+  const aug = []; let iA = -1, iB = -1;
+  q.forEach((v, i) => { aug.push(v); const ins = []; if (e0.i === i) ins.push({ p: P0, t: e0.t, w: 0 }); if (e1.i === i) ins.push({ p: Pk, t: e1.t, w: 1 }); ins.sort((x, y) => x.t - y.t); for (const s of ins) { aug.push(s.p); if (s.w) iB = aug.length - 1; else iA = aug.length - 1; } });
+  const N = aug.length, walk = (f, t) => { const o = []; for (let i = f; ; i = (i + 1) % N) { o.push(aug[i]); if (i === t) break; } return o; };
+  const inner = path.slice(1, -1), clean = r => r.filter((p, i) => d2(p, r[(i + 1) % r.length]) > 0.05);
+  const A = clean([...walk(iA, iB), ...inner.slice().reverse()]), B = clean([...walk(iB, iA), ...inner]);
+  if (A.length < 3 || B.length < 3 || Math.abs(area2(A)) < 1 || Math.abs(area2(B)) < 1) return null;
+  return [A, B];
+}
+function linePaths(segs) { // เส้นเดี่ยว + เส้นต่อกันเป็นสาย
+  const K = q => q[0].toFixed(1) + ',' + q[1].toFixed(1), adj = new Map(), paths = segs.map(s => [s[0], s[1]]);
+  segs.forEach((s, i) => s.forEach(q => { const k = K(q); if (!adj.has(k)) adj.set(k, []); adj.get(k).push(i); }));
+  const seen = new Set();
+  segs.forEach((s, i) => {
+    if (seen.has(i)) return; const pts = [s[0], s[1]], used = new Set([i]);
+    for (const end of [1, 0]) for (;;) {
+      const q = end ? pts[pts.length - 1] : pts[0], all = adj.get(K(q)), ns = all.filter(j => !used.has(j));
+      if (all.length !== 2 || ns.length !== 1) break;
+      const t = segs[ns[0]]; used.add(ns[0]); const nx = K(t[0]) === K(q) ? t[1] : t[0]; end ? pts.push(nx) : pts.unshift(nx);
+    }
+    used.forEach(j => seen.add(j)); if (used.size > 1) paths.push(pts);
+  });
+  return paths;
+}
+function facePoly2(p, a) {
+  const [u, v] = IP[a];
+  if (isPoly(p)) return p.ax === a ? p.poly.map(q => [...q]) : null;
+  if (isCyl(p)) return null;
+  return [[p.min[u], p.min[v]], [p.max[u], p.min[v]], [p.max[u], p.max[v]], [p.min[u], p.max[v]]];
+}
+function faceRegions(fh) { // พื้นที่ย่อยของหน้า ที่ถูกแบ่งด้วยเส้นที่วาดบนหน้านั้น
+  const p = part(fh.id), a = fh.axis, c = faceC(fh), F = p && facePoly2(p, a); if (!F) return null;
+  const [u, v] = IP[a], segs = [];
+  for (const l of M.lines) if (Math.abs(l.a[a] - c) < 0.5 && Math.abs(l.b[a] - c) < 0.5) segs.push([[l.a[u], l.a[v]], [l.b[u], l.b[v]]]);
+  let regs = [F]; if (!segs.length) return regs;
+  const paths = linePaths(segs);
+  for (let guard = 0, ch = true; ch && guard < 60; guard++) {
+    ch = false;
+    for (const pa of paths) { for (let i = 0; i < regs.length; i++) { const sp = splitAlong(regs[i], pa); if (sp) { regs.splice(i, 1, ...sp); ch = true; break; } } }
+  }
+  return regs;
+}
+function regionAt(fh, regs) { const [u, v] = IP[fh.axis], pt = [g(fh.point, u), g(fh.point, v)]; return regs.find(r => inPoly(r, pt)) || null; }
 function cylCaps(p) { const c = cylInfo(p), out = []; for (const h of p.max[c.a] - p.min[c.a] < 1e-6 ? [p.min[c.a]] : [p.min[c.a], p.max[c.a]]) out.push(pt3(c.a, h, c.u, c.cu, c.v, c.cv)); return { c, caps: out }; }
 function partEdges(p) {
   if (isCyl(p)) { const { c, caps } = cylCaps(p); return caps.flatMap(ctr => loopSegs(circlePts(ctr, c.a, c.r))); }
+  if (isPoly(p)) {
+    const a = p.ax, lo = p.min[a], hi = p.max[a], out = [];
+    for (const h of hi - lo < 1e-6 ? [lo] : [lo, hi]) out.push(...loopSegs(p.poly.map(q => w3(a, h, ...q))));
+    if (hi - lo > 1e-6) for (const q of p.poly) out.push([w3(a, lo, ...q), w3(a, hi, ...q)]);
+    return out;
+  }
   const c = boxCorners(p); return EDX.map(([a, b]) => [c[a], c[b]]).filter(s => s[0].distanceTo(s[1]) > 1e-6);
 }
 function dimSegs(d) {
@@ -332,10 +414,13 @@ function rebuild() {
   const eN = [], eS = [], guides = [], dims = [];
   for (const p of M.parts) {
     const k = 'p' + p.id, sel = S.sel.has(k), fl = isFlat(p);
-    const m = new THREE.Mesh(isCyl(p) ? unitCyl : unitBox, sel ? matSel : fl ? matFlat : matWood);
-    if (isCyl(p)) { const c = cylInfo(p); m.scale.set(2 * c.r, Math.max(p.max[c.a] - p.min[c.a], 0.01), 2 * c.r); if (c.a === 2) m.rotation.x = Math.PI / 2; else if (c.a === 0) m.rotation.z = -Math.PI / 2; }
+    const m = new THREE.Mesh(isPoly(p) ? polyGeom(p) : isCyl(p) ? unitCyl : unitBox, sel ? matSel : fl ? matFlat : matWood);
+    if (isPoly(p)) { }
+    else if (isCyl(p)) { const c = cylInfo(p); m.scale.set(2 * c.r, Math.max(p.max[c.a] - p.min[c.a], 0.01), 2 * c.r); if (c.a === 2) m.rotation.x = Math.PI / 2; else if (c.a === 0) m.rotation.z = -Math.PI / 2; }
     else m.scale.set(...[0, 1, 2].map(i => Math.max(p.max[i] - p.min[i], 0.01)));
-    m.position.set(...[0, 1, 2].map(i => (p.max[i] + p.min[i]) / 2));
+    if (!isPoly(p)) m.position.set(...[0, 1, 2].map(i => (p.max[i] + p.min[i]) / 2));
+    const sz = sizeOf(p).filter(x => x > 0);
+    m.userData.area = isPoly(p) ? Math.abs(area2(p.poly)) : sz.length >= 2 ? sz[0] * sz[1] : 0;
     m.userData.id = p.id; m.userData.flat = fl; gModel.add(m); meshes.push(m);
     (sel ? eS : eN).push(...partEdges(p));
   }
@@ -364,10 +449,12 @@ function tempSeg(a, b, color = '#222', dashed = false) {
   gTemp.add(l); requestRender();
 }
 function tempSegs(segs, color, noDepth = false) { const l = new THREE.LineSegments(segGeom(segs), new THREE.LineBasicMaterial({ color, depthTest: !noDepth })); l.userData.ownMat = true; l.renderOrder = 3; gTemp.add(l); requestRender(); }
-function tempFace(fh, color = 0x2f7de1, op = 0.2) { const fr = faceRect(fh); if (fr.cyl) tempQuad(circlePts(fr.ctr, fr.a, fr.r), color, op); else tempQuad(faceCorners(fr), color, op); }
+function tempFace(fh, color = 0x2f7de1, op = 0.2) { const fr = faceRect(fh); if (fr.poly) tempQuad(fr.poly, color, op); else if (fr.cyl) tempQuad(circlePts(fr.ctr, fr.a, fr.r), color, op); else tempQuad(faceCorners(fr), color, op); }
 function tempQuad(c, color = 0x2f7de1, op = 0.2, noDepth = false) { // c = จุดรอบรูป (4 มุม หรือวงกลม)
   const geo = new THREE.BufferGeometry(), tri = [];
-  for (let i = 1; i < c.length - 1; i++) tri.push(c[0], c[i], c[i + 1]);
+  const ax = [0, 1, 2].find(i => c.every(q => Math.abs(g(q, i) - g(c[0], i)) < 1e-3)), [tu, tv] = IP[ax == null ? 2 : ax];
+  try { for (const t of THREE.ShapeUtils.triangulateShape(c.map(q => new THREE.Vector2(g(q, tu), g(q, tv))), [])) tri.push(c[t[0]], c[t[1]], c[t[2]]); }
+  catch (e) { for (let i = 1; i < c.length - 1; i++) tri.push(c[0], c[i], c[i + 1]); }
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(tri.flatMap(v => [v.x, v.y, v.z])), 3));
   const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, side: THREE.DoubleSide, depthWrite: false, depthTest: !noDepth, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   m.userData.ownMat = true; m.renderOrder = 2; gTemp.add(m);
@@ -481,14 +568,14 @@ const thrPx = () => lastPtrTouch ? CFG.snapPxTouch : CFG.snapPx;
 function pickFace() {
   const hits = ray.intersectObjects(meshes, false).filter(h => h.face);
   if (hits.length > 1) { // หน้าเรียบที่วาดทับบนหน้าชิ้นงาน ให้เลือกหน้าเรียบก่อน
-    const area = h => { const sc = h.object.scale; return sc.x * sc.y * sc.z / Math.min(sc.x, sc.y, sc.z); };
+    const area = h => h.object.userData.area || 0;
     const fl = hits.filter(h => h.object.userData.flat && h.distance < hits[0].distance + 0.6).sort((a, b) => area(a) - area(b))[0];
     if (fl) hits.unshift(fl);
   }
   for (const h of hits) {
     if (!h.face) continue;
     const n = h.face.normal.clone().transformDirection(h.object.matrixWorld), p = part(h.object.userData.id);
-    if (isCyl(p) && Math.abs(g(n, p.ax)) < 0.9) return { id: p.id, point: h.point.clone(), axis: p.ax, sign: 1, side: true, distance: h.distance };
+    if ((isCyl(p) || isPoly(p)) && Math.abs(g(n, p.ax)) < 0.9) return { id: p.id, point: h.point.clone(), axis: p.ax, sign: 1, side: true, distance: h.distance };
     const ax = Math.abs(n.x) > .5 ? 0 : Math.abs(n.y) > .5 ? 1 : 2;
     return { id: h.object.userData.id, point: h.point.clone(), axis: ax, sign: Math.sign(g(n, ax)) || 1, distance: h.distance };
   }
@@ -498,6 +585,7 @@ function faceC(fh) { const p = part(fh.id); return fh.sign > 0 ? p.max[fh.axis] 
 function faceRect(fh) {
   const p = part(fh.id), a = fh.axis, c = faceC(fh), [u, v] = IP[a];
   const fr = { a, c, u, v, u0: p.min[u], u1: p.max[u], v0: p.min[v], v1: p.max[v] };
+  if (isPoly(p) && p.ax === a) fr.poly = p.poly.map(q => w3(a, c, ...q));
   if (isCyl(p) && p.ax === a) { fr.cyl = true; fr.r = (fr.u1 - fr.u0) / 2; fr.ctr = pt3(a, c, u, (fr.u0 + fr.u1) / 2, v, (fr.v0 + fr.v1) / 2); }
   return fr;
 }
@@ -522,6 +610,7 @@ function buildSnapCache() {
   add(V(), 'end', null);
   for (const p of M.parts) {
     const ref = 'p' + p.id, es = partEdges(p);
+    if (isPoly(p)) { for (const [a, b] of es) { add(a, 'end', ref); add(b, 'end', ref); add(a.clone().add(b).multiplyScalar(.5), 'mid', ref); edges.push({ a, b, ref }); } continue; }
     if (isCyl(p)) { // วงกลม: จุดศูนย์กลาง + 4 จุดรอบวง
       const { c, caps } = cylCaps(p);
       for (const ctr of caps) { add(ctr, 'center', ref); circlePts(ctr, c.a, c.r, 4).forEach(q => add(q, 'end', ref)); }
@@ -549,10 +638,10 @@ function findSnap(x, y, opt = {}) {
   setRay(x, y);
   const fh = pickFace(), thr = thrPx(), cp = camera.position;
   const hidden = d => fh && d > fh.distance + 1.5;
-  const skip = opt.skipRef || null;
+  const skipF = opt.skipFn || (opt.skipRef ? r => r === opt.skipRef : null), skip = skipF ? 1 : 0;
   let best = null, bd = 1e9;
   for (const c of SN.points) {
-    if (skip && c.ref === skip) continue;
+    if (skip && skipF(c.ref)) continue;
     const s = scr(c.v); if (s.z > 1 || s.z < -1) continue;
     const d = Math.hypot(s.x - x, s.y - y); if (d > thr) continue;
     if (hidden(c.v.distanceTo(cp))) continue;
@@ -561,7 +650,7 @@ function findSnap(x, y, opt = {}) {
   if (best) { acquire(best); return { p: best.v.clone(), kind: best.kind, ref: best.ref, fh }; }
   let be = null, bed = 1e9;
   for (const e of SN.edges) {
-    if (skip && e.ref === skip) continue;
+    if (skip && skipF(e.ref)) continue;
     const p = rayToSeg(e.a, e.b); if (!p) continue;
     const s = scr(p); if (s.z > 1) continue;
     const d = Math.hypot(s.x - x, s.y - y); if (d > thr * 0.8) continue;
@@ -569,7 +658,7 @@ function findSnap(x, y, opt = {}) {
     if (d < bed) { bed = d; be = { p, kind: 'edge', ref: e.ref, a: e.a, b: e.b, noSnap: e.noSnap, fh }; }
   }
   if (be) return be;
-  if (fh && !(skip && 'p' + fh.id === skip)) {
+  if (fh && !(skip && skipF('p' + fh.id))) {
     if (fh.side) return { p: fh.point.clone(), kind: 'face', ref: 'p' + fh.id, fh };
     const p = fh.point.clone(); for (const i of IP[fh.axis]) p.setComponent(i, Math.round(g(p, i))); p.setComponent(fh.axis, faceC(fh));
     return { p, kind: 'face', ref: 'p' + fh.id, fh };
@@ -688,7 +777,7 @@ TOOLS.select = {
   },
   down(ev) {
     const h = hoverEnt(ev);
-    if (h) { if (ev.shift || ev.ctrl) { S.sel.has(h) ? S.sel.delete(h) : S.sel.add(h); } else { S.sel.clear(); S.sel.add(h); } S.d = null; changed(false); }
+    if (h) { const ks = grpKeys(h); if (ev.shift || ev.ctrl) { const on = S.sel.has(h); ks.forEach(k => on ? S.sel.delete(k) : S.sel.add(k)); } else { S.sel.clear(); ks.forEach(k => S.sel.add(k)); } S.d = null; changed(false); }
     else S.d = { box: true, x0: ev.x, y0: ev.y };
   },
   up(ev, dragged) {
@@ -801,17 +890,23 @@ TOOLS.rect = {
 
 TOOLS.push = {
   key: 'p', name: 'ดึงเป็น 3 มิติ', label: 'ระยะดึง', draw: true,
-  hint: () => S.step ? '<b>ดึง</b> เลื่อนเมาส์แล้วคลิก หรือพิมพ์ระยะ (ติดลบ = ดันเข้า) แล้ว Enter · ชี้ที่จุดของชิ้นอื่นเพื่อดึงให้สูงเท่ากัน' : '<b>ดึง/ดัน</b> คลิกที่หน้าของสี่เหลี่ยมหรือชิ้นงาน · หลังดึงพิมพ์ตัวเลขเพื่อแก้ระยะ',
+  hint: () => S.step ? '<b>ดึง</b> เลื่อนเมาส์แล้วคลิก หรือพิมพ์ระยะ (ติดลบ = ดันเข้า) แล้ว Enter · ชี้ที่จุดของชิ้นอื่นเพื่อดึงให้สูงเท่ากัน' : '<b>ดึง/ดัน</b> คลิกที่หน้าของสี่เหลี่ยมหรือชิ้นงาน · หน้าที่มีเส้น (L) แบ่งไว้ จะดึง/ดันได้ทีละช่อง · ดันจนสุดความหนา = ตัดออก',
   move(ev) {
     clearTemp();
-    if (!S.step) { setRay(ev.x, ev.y); const fh = pickFace(); marker(null); if (fh && !fh.side) tempFace(fh, 0x2f7de1, 0.28); return; }
-    const d = S.d, sn = findSnap(ev.x, ev.y, { skipRef: 'p' + d.id });
+    if (!S.step) {
+      setRay(ev.x, ev.y); const fh = pickFace(); marker(null); if (!fh || fh.side) return;
+      const regs = faceRegions(fh), R = regs && regs.length > 1 ? regionAt(fh, regs) : null;
+      if (R) tempQuad(R.map(q => w3(fh.axis, faceC(fh), ...q)), 0x2f7de1, 0.32); else tempFace(fh, 0x2f7de1, 0.28);
+      return;
+    }
+    const d = S.d, sn = findSnap(ev.x, ev.y, d.region ? { skipFn: r => { const e = r && r[0] === 'p' && ent(r); return !!e && (e.id === d.id || e.id >= d.firstNew || (d.grp && e.grp === d.grp)); } } : { skipRef: 'p' + d.id });
     let delta;
     if (sn.p && POINTK.has(sn.kind)) { delta = g(sn.p, d.axis) - g(d.hit, d.axis); marker(sn); }
     else { setRay(ev.x, ev.y); const s = lineParam(d.hit, AXV[d.axis]); if (s == null) return; delta = Math.round(s); marker(null); }
     this.apply(delta); tip(fmt(d.out) + ' mm', ev);
   },
   apply(delta) {
+    if (S.d.region) { S.d.out = applyRegion(S.d, delta); rebuild(); vcbShow(fmt(S.d.out)); return; }
     const d = S.d, p = part(d.id), a = d.axis; p.min = [...d.omin]; p.max = [...d.omax];
     const flat = d.omax[a] - d.omin[a] < 1e-6;
     if (flat) { if (delta >= 0) p.max[a] = r1(d.omax[a] + delta); else p.min[a] = r1(d.omin[a] + delta); d.out = Math.abs(delta); if (delta) d.fdir = Math.sign(delta); }
@@ -824,6 +919,11 @@ TOOLS.push = {
       setRay(ev.x, ev.y); const fh = pickFace(); if (!fh || fh.side) return;
       const p = part(fh.id); pushUndo(); S.opOpen = true;
       S.d = { id: fh.id, axis: fh.axis, sign: fh.sign, hit: fh.point.clone(), omin: [...p.min], omax: [...p.max], fdir: fh.sign, out: 0 };
+      const regs = faceRegions(fh), R = regs && regs.length > 1 ? regionAt(fh, regs) : null;
+      if (R) { // ดัน/ดึงเฉพาะพื้นที่ย่อยที่ถูกเส้นแบ่ง
+        Object.assign(S.d, { region: true, R, others: regs.filter(r => r !== R), c: faceC(fh), grp: p.grp || (isFlat(p) ? 0 : nid()) });
+        S.d.firstNew = M.nextId; S.d.snap = JSON.stringify(M);
+      }
       S.d.hit.setComponent(fh.axis, faceC(fh)); S.step = 1; refreshHint(); return;
     }
     this.move(ev); this.commit();
@@ -831,10 +931,12 @@ TOOLS.push = {
   up(ev, dragged) { if (S.step && dragged) { this.move(ev); this.commit(); } },
   commit() {
     const d = S.d; S.opOpen = false;
-    if (!d.out) undoStack.pop(); else { S.lastOp = { kind: 'pp', ...d }; const p = part(d.id); if (!p.name && !isFlat(p)) p.name = 'ชิ้น ' + M.parts.filter(q => !isFlat(q)).length; }
+    if (!d.out) { if (d.region) M = JSON.parse(undoStack.pop()); else undoStack.pop(); }
+    else if (d.region) S.lastOp = null;
+    else { S.lastOp = { kind: 'pp', ...d }; const p = part(d.id); if (!p.name && !isFlat(p)) p.name = 'ชิ้น ' + M.parts.filter(q => !isFlat(q)).length; }
     S.step = 0; S.d = null; clearTemp(); tip(); marker(null); refreshHint(); changed();
   },
-  outToDelta(d, val) { const flat = d.omax[d.axis] - d.omin[d.axis] < 1e-6; return flat ? val * (d.fdir || 1) : d.sign > 0 ? val : -val; },
+  outToDelta(d, val) { const flat = d.omax[d.axis] - d.omin[d.axis] < 1e-6; if (d.region && flat) return val * (d.fdir || d.sign || 1); return flat ? val * (d.fdir || 1) : d.sign > 0 ? val : -val; },
   vcb(v) {
     if (!v.nums || v.nums.length !== 1) return false;
     if (S.step) { this.apply(this.outToDelta(S.d, v.nums[0])); this.commit(); return true; }
@@ -842,6 +944,29 @@ TOOLS.push = {
     pushUndo(); S.d = { ...o }; this.apply(this.outToDelta(o, v.nums[0])); S.lastOp = { ...S.d }; S.d = null; changed(); return true;
   }
 };
+
+// ดัน/ดึงพื้นที่ย่อย: แยกชิ้นเป็นรูปทรงอิสระตามพื้นที่ (กลุ่มเดียวกัน นับเป็นไม้ชิ้นเดียวในรายการตัด)
+function applyRegion(d, delta) {
+  M = JSON.parse(d.snap);
+  const P = part(d.id); if (!P) return 0;
+  const a = d.axis, [u, v] = IP[a], T = P.max[a] - P.min[a], c = d.c;
+  const mk = (poly, lo, hi, grp) => {
+    const xs = poly.map(q => q[0]), ys = poly.map(q => q[1]);
+    const np = { id: nid(), name: P.name || '', shape: 'poly', ax: a, poly: poly.map(q => [r1(q[0]), r1(q[1])]), min: [0, 0, 0], max: [0, 0, 0] };
+    if (grp) np.grp = grp;
+    np.min[u] = r1(Math.min(...xs)); np.max[u] = r1(Math.max(...xs)); np.min[v] = r1(Math.min(...ys)); np.max[v] = r1(Math.max(...ys));
+    np.min[a] = r1(Math.min(lo, hi)); np.max[a] = r1(Math.max(lo, hi)); M.parts.push(np); return np;
+  };
+  const drop = () => { M.parts = M.parts.filter(q => q !== P); };
+  if (!delta) return 0;
+  if (T < 1e-6) { drop(); for (const o of d.others) mk(o, c, c, P.grp); mk(d.R, c, c + delta, P.grp); if (delta) d.fdir = Math.sign(delta); return Math.abs(delta); }
+  if (delta * d.sign > 0) { P.grp = d.grp; mk(d.R, c, c + delta, d.grp); return Math.abs(delta); }
+  const depth = Math.min(Math.abs(delta), T); drop();
+  for (const o of d.others) mk(o, P.min[a], P.max[a], d.grp);
+  if (depth < T - 0.05) { if (d.sign > 0) mk(d.R, P.min[a], P.max[a] - depth, d.grp); else mk(d.R, P.min[a] + depth, P.max[a], d.grp); }
+  return depth;
+}
+const grpKeys = k => { const e = k && k[0] === 'p' && ent(k); return e && e.grp ? M.parts.filter(q => q.grp === e.grp).map(q => 'p' + q.id) : [k]; };
 
 TOOLS.move = {
   key: 'm', name: 'ย้าย / ก๊อปปี้', label: 'ระยะ', draw: true,
@@ -855,7 +980,7 @@ TOOLS.move = {
   },
   down(ev) {
     if (!S.step) {
-      if (!S.sel.size) { const h = hoverEnt(ev); if (!h) return; S.sel.add(h); }
+      if (!S.sel.size) { const h = hoverEnt(ev); if (!h) return; grpKeys(h).forEach(k => S.sel.add(k)); }
       const t = track(ev); if (!t.p) return;
       pushUndo(); S.opOpen = true;
       const src = [...S.sel].filter(k => ent(k));
@@ -909,7 +1034,7 @@ function relayCopies(o) {
 function setShift(e, t, src, d) {
   if (!e || !src) return;
   const add = (a) => [r1(a[0] + d.x), r1(a[1] + d.y), r1(a[2] + d.z)];
-  if (t === 'p') { e.min = add(src.min); e.max = add(src.max); }
+  if (t === 'p') { e.min = add(src.min); e.max = add(src.max); if (src.poly) { const [u, v] = IP[src.ax]; e.poly = src.poly.map(q => [r1(q[0] + g(d, u)), r1(q[1] + g(d, v))]); } }
   else if (t === 'q') e.p = add(src.p);
   else { e.a = add(src.a); e.b = add(src.b); }
 }
@@ -1058,7 +1183,7 @@ TOOLS.offset = {
     if (r.u1 - r.u0 > 0.5 && r.v1 - r.v0 > 0.5) tempQuad(faceCorners({ ...fr, ...r }), 0x2f7de1, 0.25, true);
   },
   down(ev) {
-    if (!S.step) { setRay(ev.x, ev.y); const fh = pickFace(); if (!fh || fh.side) return; S.d = { fr: faceRect(fh), dist: 0, cylp: isCyl(part(fh.id)) && part(fh.id).ax === fh.axis }; S.step = 1; refreshHint(); return; }
+    if (!S.step) { setRay(ev.x, ev.y); const fh = pickFace(); if (!fh || fh.side) return; if (isPoly(part(fh.id)) && part(fh.id).ax === fh.axis) return toast('ร่นขอบได้เฉพาะหน้าสี่เหลี่ยมหรือวงกลม'); S.d = { fr: faceRect(fh), dist: 0, cylp: isCyl(part(fh.id)) && part(fh.id).ax === fh.axis }; S.step = 1; refreshHint(); return; }
     this.move(ev); this.finish();
   },
   up(ev, dragged) { if (S.step && dragged) { this.move(ev); this.finish(); } },
@@ -1174,7 +1299,8 @@ function renderPanel() {
         else p.max[i] = r1(p.min[i] + v);
         changed();
       };
-      $('iP' + i).onchange = e => { const v = parseFloat(e.target.value); if (isNaN(v)) return renderPanel(); pushUndo(); const sz = p.max[i] - p.min[i]; p.min[i] = r1(v); p.max[i] = r1(v + sz); changed(); };
+      $('iP' + i).onchange = e => { const v = parseFloat(e.target.value); if (isNaN(v)) return renderPanel(); pushUndo(); const dv = V(); dv.setComponent(i, v - p.min[i]); setShift(p, 'p', JSON.parse(JSON.stringify(p)), dv); changed(); };
+      if (isPoly(p) && i !== p.ax) $('iS' + i).disabled = true;
     }
     $('bCen').onclick = () => centerLines(p); $('bDel').onclick = deleteSel;
   } else if (keys.length) {
@@ -1187,7 +1313,10 @@ function renderPanel() {
 }
 function cutList() {
   const rows = new Map();
-  for (const p of M.parts) {
+  const done = new Set();
+  for (const p0 of M.parts) {
+    let p = p0;
+    if (p0.grp) { if (done.has(p0.grp)) continue; done.add(p0.grp); const gs = M.parts.filter(q => q.grp === p0.grp); p = { name: p0.name, id: p0.id, min: [0, 1, 2].map(i => Math.min(...gs.map(q => q.min[i]))), max: [0, 1, 2].map(i => Math.max(...gs.map(q => q.max[i]))) }; }
     const s = sizeOf(p); if (s.some(v => v <= 0)) continue;
     let d = [...s].sort((a, b) => a - b), k = d.join('x'), cyl = false;
     if (isCyl(p)) { const dia = s[IP[p.ax][0]]; d = [dia, dia, s[p.ax]]; k = 'cyl' + d.join('x'); cyl = true; }
@@ -1504,7 +1633,8 @@ function drawView(ctx, key, c, L) {
   for (const p of [...M.parts].sort((a, b) => v.depth(a) - v.depth(b))) {
     const x0 = X(p.min[v.u]), x1 = X(p.max[v.u]), y0 = Y(p.max[v.v]), y1 = Y(p.min[v.v]);
     ctx.fillStyle = isFlat(p) ? '#eef1f4' : '#f4e6cc'; ctx.strokeStyle = '#1b1b1b'; ctx.lineWidth = 0.35;
-    if (isCyl(p) && p.ax === v.n) { ctx.beginPath(); ctx.arc((x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+    if (isPoly(p) && p.ax === v.n) { ctx.beginPath(); p.poly.forEach((q, i) => i ? ctx.lineTo(X(q[0]), Y(q[1])) : ctx.moveTo(X(q[0]), Y(q[1]))); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+    else if (isCyl(p) && p.ax === v.n) { ctx.beginPath(); ctx.arc((x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
     else if (x1 - x0 < 0.05 || y1 - y0 < 0.05) { ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); }
     else { ctx.fillRect(x0, y0, x1 - x0, y1 - y0); ctx.strokeRect(x0, y0, x1 - x0, y1 - y0); }
   }
